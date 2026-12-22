@@ -1,0 +1,1 @@
+# Gamepads that Windows and SDL do not know by themselves, in the format of SDL_GameControllerDB. None yet.

@@ -1,0 +1,158 @@
+package rookieroute.app;
+
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.function.BooleanSupplier;
+import javafx.animation.AnimationTimer;
+import javafx.application.Application;
+import javafx.application.Platform;
+import javafx.scene.Node;
+import javafx.scene.SnapshotParameters;
+import javafx.scene.control.Button;
+import javafx.scene.image.WritableImage;
+import javafx.scene.transform.Transform;
+import javax.imageio.ImageIO;
+import rookieroute.sim.FieldState;
+import rookieroute.sim.RobotState;
+import rookieroute.sim.StarterCode;
+import rookieroute.sim.World;
+
+/** Opens the real window, works through it, and saves a picture of each step. */
+public final class Screenshots {
+    private record Step(Runnable action, double seconds, BooleanSupplier ready, String picture) {}
+    private static final ArrayDeque<Step> STEPS = new ArrayDeque<>();
+
+    public static void main(String[] args) throws IOException {
+        File folder = new File(args[0]);
+        folder.mkdirs();
+        boolean launcher = args.length > 1;
+        boolean ready = launcher && args[1].equals("sharing");
+        SandboxApp.afterStart = window -> { if (!launcher) plan(window); if (!ready) planLauncher(window); if (!launcher || ready) planSharing(window); run(window, folder); };
+        Path projects = Files.createTempDirectory("rookie-route-pictures").resolve("projects");
+        fill(new Projects(projects, new Settings(projects.resolve("settings.properties"))));
+        Files.createDirectory(projects.resolve("From a friend"));
+        Files.writeString(projects.resolve("From a friend/TankDrive.java"), StarterCode.TANK.files().get("TankDrive.java"));
+        Application.launch(SandboxApp.class, "--projects=" + projects);
+    }
+
+    /** Some projects, as a student might have them. */
+    private static void fill(Projects projects) throws IOException {
+        String[] names = {"Old tank bot", "Parking", "Square dance", "Team practice", "Arm Robot"};
+        for (int i = 0; i < names.length; i++) {
+            StarterCode.Start start = i == 0 ? StarterCode.TANK : StarterCode.ARM;
+            Projects.Project p = projects.create(names[i], start);
+            if (names[i].equals("Arm Robot")) continue;
+            FieldState field = World.start(start.robot());
+            double x = World.START.x(), y = World.START.y(), heading = World.START.heading();
+            java.util.Set<Integer> dots = new java.util.LinkedHashSet<>();
+            for (int step = 0; step < 60 + 45 * i; step++) {
+                heading -= i == 1 ? 0 : i == 2 ? (step % 60 > 45 ? 0.1 : 0) : 0.05 * Math.sin(step / 20.0 + i);
+                x = Math.max(0.35, Math.min(3.3, x + 0.014 * Math.cos(heading)));
+                y = Math.max(0.35, Math.min(3.3, y + 0.014 * Math.sin(heading)));
+                for (int r = -1; r <= 1; r++) for (int c = -1; c <= 1; c++) {
+                    int column = (int) (x / World.FIELD_SIZE * 36) + c, row = (int) ((World.FIELD_SIZE - y) / World.FIELD_SIZE * 36) + r;
+                    if (Math.abs(r) + Math.abs(c) < 2 && column >= 0 && column < 36 && row >= 0 && row < 36) dots.add(row * 36 + column);
+                }
+            }
+            projects.remember(p, new FieldState(new RobotState(x, y, heading, 0, 0, 0, 0, -0.2 + i * 0.25, 0.4), field.blocks()), dots.stream().mapToInt(n -> n).toArray());
+        }
+    }
+
+    private static Button button(SandboxWindow w, String name) {
+        return w.root.lookupAll(".button").stream().filter(n -> n instanceof Button b && (name.equals(b.getText()) || name.equals(b.getAccessibleText()))).map(n -> (Button) n).findFirst().orElseThrow();
+    }
+
+    private static double[] pad(double x, double y, double turn, int buttons) { return new double[] {x, y, turn, 0, 0, 0, buttons}; }
+
+    private static void plan(SandboxWindow w) {
+        step(() -> {}, 2, () -> true, "home-dark");
+        step(() -> w.setLook(Look.LIGHT), 2, () -> true, "home-light");
+        step(() -> button(w, "New project").fire(), 0.5, () -> true, "new-light");
+        step(() -> { button(w, "Cancel").fire(); w.setLook(Look.DARK); button(w, "Open Arm Robot").fire(); }, 1.2, () -> w.driver.isLoaded(), "code-dark");
+        step(() -> button(w, "New file").fire(), 0.5, () -> true, "new-file-dark");
+        step(() -> { button(w, "Cancel").fire(); w.files.editor().caretToEndOfLine(23); w.files.editor().type("\n        int speed = 1"); }, 1.5, () -> true, "mistake-dark");
+        step(() -> { w.files.editor().type(";"); w.setLook(Look.LIGHT); }, 1.2, () -> true, "code-light");
+        step(() -> w.open(SandboxWindow.Mode.DRIVE), 1, () -> true, "init-light");
+        step(() -> button(w, "Autonomous").fire(), 0.3, () -> true, "list-light");
+        step(() -> { button(w, "Stack a Block").fire(); w.setLook(Look.DARK); w.driver.init(); }, 0.6, () -> w.driver.state() == Driver.State.READY, "ready-dark");
+        step(() -> w.driver.start(), 1.9, () -> true, "grab-dark");
+        step(() -> w.field.setCamera(FieldView.Camera.FOLLOW), 2.6, () -> true, "carry-dark");
+        step(() -> w.setLook(Look.LIGHT), 1, () -> w.driver.state() == Driver.State.STOPPED, "stacked-light");
+        step(() -> { w.driver.init(); }, 0.6, () -> w.driver.state() == Driver.State.READY && !w.driver.telemetry().isEmpty(), "ready-light");
+        step(() -> { w.driver.start(); w.setLook(Look.DARK); w.field.setCamera(FieldView.Camera.FREE); w.gamepad = () -> pad(-0.6, -0.2, 0.25, 1 << 4); }, 1.6, () -> true, "running-dark");
+        step(() -> { w.gamepad = w.pad::state; w.driver.stop(); }, 0.6, () -> w.driver.state() == Driver.State.STOPPED, "stopped-dark");
+        step(() -> { button(w, "Configuration").fire(); w.root.lookupAll(".text-field").stream().filter(n -> "DcMotor on port 0".equals(n.getAccessibleText())).findFirst().orElseThrow().requestFocus(); }, 0.6, () -> true, "configuration-dark");
+        step(() -> { w.setLook(Look.LIGHT); javafx.scene.control.TextField f = (javafx.scene.control.TextField) w.root.lookupAll(".text-field").stream().filter(n -> "Servo on port 0".equals(n.getAccessibleText())).findFirst().orElseThrow(); f.requestFocus(); f.setText("gripper"); f.fireEvent(new javafx.event.ActionEvent()); }, 0.6, () -> true, "renamed-light");
+        step(() -> { button(w, "Back to Driver Station").fire(); w.driver.init(); }, 0.6, () -> w.driver.error() != null, "error-light");
+        step(() -> { w.setLook(Look.DARK); w.field.setCamera(FieldView.Camera.ABOVE); }, 1.2, () -> true, "above-dark");
+        step(() -> { w.field.setLook(Look.DARK, RobotModel.biggest(Look.DARK)); w.field.setCamera(FieldView.Camera.FOLLOW); }, 1.5, () -> true, "biggest-dark");
+        step(() -> { w.setLook(Look.DARK); w.open(SandboxWindow.Mode.HOME); }, 1.5, () -> true, "home-again-dark");
+        step(() -> button(w, "Open Old tank bot").fire(), 1.2, () -> w.driver.isLoaded(), "tank-dark");
+    }
+
+    /** The launcher robot, from making a project to a goal that tips. */
+    private static void planLauncher(SandboxWindow w) {
+        step(() -> { w.setLook(Look.DARK); w.open(SandboxWindow.Mode.HOME); button(w, "New project").fire(); }, 1, () -> true, "launcher-new-dark");
+        step(() -> { button(w, "Create").fire(); }, 1.5, () -> w.driver.isLoaded(), "launcher-code-dark");
+        step(() -> w.open(SandboxWindow.Mode.DRIVE), 0.6, () -> true, "launcher-drive-dark");
+        step(() -> button(w, "Autonomous").fire(), 0.3, () -> true, "launcher-list-dark");
+        step(() -> { button(w, "Launch Four").fire(); w.driver.init(); w.field.setCamera(FieldView.Camera.FOLLOW); }, 1.5, () -> w.driver.state() == Driver.State.READY, "launcher-close-dark");
+        step(() -> { w.driver.start(); w.field.setCamera(FieldView.Camera.FREE); }, 2.7, () -> true, "launching-dark");
+        step(() -> w.setLook(Look.LIGHT), 1, () -> w.driver.state() == Driver.State.STOPPED, "launched-light");
+        step(() -> { w.field.setCamera(FieldView.Camera.FOLLOW); }, 1.2, () -> true, "launcher-close-light");
+        step(() -> { w.field.setCamera(FieldView.Camera.DRIVER); w.setLook(Look.DARK); }, 1.2, () -> true, "launcher-driver-dark");
+        step(() -> w.open(SandboxWindow.Mode.HOME), 1.5, () -> true, "launcher-home-dark");
+    }
+
+    /** Suggestions in the editor, and the question before someone else's code runs. */
+    private static void planSharing(SandboxWindow w) {
+        step(() -> { w.setLook(Look.DARK); w.open(SandboxWindow.Mode.HOME); button(w, "Open Arm Robot").fire(); }, 1.2, () -> w.driver.isLoaded(), "suggest-code-dark");
+        step(() -> { w.files.editor().focus(); w.files.editor().caretToEndOfLine(21); w.files.editor().type("\n        gamepad1.le"); }, 0.6, () -> true, "suggest-dark");
+        step(() -> { w.setLook(Look.LIGHT); w.files.editor().type("ft_stick_y;\n        s"); }, 0.6, () -> true, "suggest-light");
+        step(() -> { w.files.editor().type("leep(1);\n        Servo hand = hardwareMap.get(Servo.class, \""); }, 0.6, () -> true, "suggest-name-light");
+        step(() -> { w.files.editor().type("claw_servo\");"); int last = w.files.editor().text().split("\n").length; w.files.editor().caretToEndOfLine(last - 2); w.files.editor().type("\n        i"); }, 0.6, () -> true, "suggest-above-light");
+        step(() -> { w.setLook(Look.DARK); w.open(SandboxWindow.Mode.HOME); button(w, "Open From a friend").fire(); }, 1.2, () -> w.driver.isLoaded(), "friend-code-dark");
+        step(() -> { w.open(SandboxWindow.Mode.DRIVE); }, 0.6, () -> true, "friend-drive-dark");
+        step(() -> button(w, "INIT").fire(), 0.6, () -> true, "warning-dark");
+        step(() -> w.setLook(Look.LIGHT), 0.6, () -> true, "warning-light");
+    }
+
+    private static void run(SandboxWindow w, File folder) {
+        new AnimationTimer() {
+            long from;
+            boolean acted;
+            @Override public void handle(long now) {
+                if (STEPS.isEmpty()) { stop(); Platform.exit(); return; }
+                Step step = STEPS.peek();
+                if (!acted) {
+                    try { step.action.run(); } catch (RuntimeException e) { System.out.println("stuck before " + step.picture + ": " + e); System.exit(1); }
+                    acted = true; from = now; return; }
+                if ((now - from) / 1e9 < step.seconds || !step.ready.getAsBoolean()) {
+                    if ((now - from) / 1e9 > step.seconds + 30) { System.out.println("waited too long for " + step.picture); System.exit(1); }
+                    return;
+                }
+                save(w.root, new File(folder, step.picture + ".png"));
+                STEPS.remove();
+                acted = false;
+            }
+        }.start();
+    }
+
+    private static void step(Runnable action, double seconds, BooleanSupplier ready, String picture) { STEPS.add(new Step(action, seconds, ready, picture)); }
+
+    private static void save(Node node, File file) {
+        SnapshotParameters sharp = new SnapshotParameters();
+        double scale = node.getScene().getWindow().getOutputScaleX();
+        sharp.setTransform(Transform.scale(scale, scale));
+        WritableImage image = node.snapshot(sharp, null);
+        int width = (int) image.getWidth(), height = (int) image.getHeight();
+        BufferedImage copy = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) copy.setRGB(x, y, image.getPixelReader().getArgb(x, y));
+        try { ImageIO.write(copy, "png", file); } catch (IOException e) { throw new java.io.UncheckedIOException(e); }
+        System.out.println(file.getName());
+    }
+}

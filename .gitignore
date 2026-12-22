@@ -1,0 +1,11 @@
+.gradle/
+build/
+.idea/
+*.iml
+node_modules/
+design/dist/
+design/shots/
+
+# Notes and mockups that stay on our own computers
+PLAN.md
+design/

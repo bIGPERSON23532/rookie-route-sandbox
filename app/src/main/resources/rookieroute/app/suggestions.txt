@@ -1,0 +1,282 @@
+; What the editor suggests. Only things that work in the simulator are listed, and a test runs every one of them.
+; Columns, with a tab between them: name or method, what it gives back, explanation, what is typed after the name (${} marks a place to fill in), arguments for the test.
+
+[members LinearOpMode]
+gamepad1	Gamepad	The first driver's controller.
+gamepad2	Gamepad	The second driver's controller.
+telemetry	Telemetry	Sends text to the Driver Station.
+hardwareMap	HardwareMap	Finds the parts of the robot by name.
+opModeIsActive()	boolean	True from Start until someone presses Stop. Use it in your main loop.
+waitForStart()	void	Waits here until someone presses Start.
+sleep(long milliseconds)	void	Waits, while the motors keep doing what they were told. 1000 is one second.		10
+isStopRequested()	boolean	True once someone has pressed Stop.
+isStarted()	boolean	True once someone has pressed Start.
+opModeInInit()	boolean	True between Init and Start.
+idle()	void	Gives the rest of the robot a moment. Use it in loops that do nothing else.
+getRuntime()	double	Seconds since the program began.
+resetRuntime()	void	Starts getRuntime() again from 0.
+
+[members OpMode]
+gamepad1	Gamepad	The first driver's controller.
+gamepad2	Gamepad	The second driver's controller.
+telemetry	Telemetry	Sends text to the Driver Station.
+hardwareMap	HardwareMap	Finds the parts of the robot by name.
+getRuntime()	double	Seconds since the program began.
+resetRuntime()	void	Starts getRuntime() again from 0.
+
+[members Gamepad]
+left_stick_y	float	Left stick, up and down. Up is negative: -1 is all the way up.
+left_stick_x	float	Left stick, sideways. -1 is left and 1 is right.
+right_stick_y	float	Right stick, up and down. Up is negative: -1 is all the way up.
+right_stick_x	float	Right stick, sideways. -1 is left and 1 is right.
+a	boolean	True while the A button is held down.
+b	boolean	True while the B button is held down.
+x	boolean	True while the X button is held down.
+y	boolean	True while the Y button is held down.
+left_bumper	boolean	True while the left bumper is held down.
+right_bumper	boolean	True while the right bumper is held down.
+dpad_up	boolean	True while up on the D-pad is held down.
+dpad_down	boolean	True while down on the D-pad is held down.
+dpad_left	boolean	True while left on the D-pad is held down.
+dpad_right	boolean	True while right on the D-pad is held down.
+left_trigger	float	Left trigger, from 0 to 1.
+right_trigger	float	Right trigger, from 0 to 1.
+aWasPressed()	boolean	True once for each press of the A button, however long it is held.
+bWasPressed()	boolean	True once for each press of the B button, however long it is held.
+xWasPressed()	boolean	True once for each press of the X button, however long it is held.
+yWasPressed()	boolean	True once for each press of the Y button, however long it is held.
+leftBumperWasPressed()	boolean	True once for each press of the left bumper, however long it is held.
+rightBumperWasPressed()	boolean	True once for each press of the right bumper, however long it is held.
+dpadUpWasPressed()	boolean	True once for each press of up on the D-pad, however long it is held.
+dpadDownWasPressed()	boolean	True once for each press of down on the D-pad, however long it is held.
+dpadLeftWasPressed()	boolean	True once for each press of left on the D-pad, however long it is held.
+dpadRightWasPressed()	boolean	True once for each press of right on the D-pad, however long it is held.
+left_stick_button	boolean	True while the left stick is pushed in.
+right_stick_button	boolean	True while the right stick is pushed in.
+start	boolean	True while the start button is held down.
+back	boolean	True while the back button is held down.
+
+[members DcMotor]
+setPower(double power)	void	Sets how hard the motor pushes, from -1 to 1. It keeps going until you set it again.		0.5
+getPower()	double	The power you set last.
+setDirection(Direction direction)	void	Flips which way counts as forward. One side of the robot needs REVERSE.	(DcMotor.Direction.${})${}	DcMotor.Direction.REVERSE
+getDirection()	DcMotor.Direction	The direction you set last.
+getCurrentPosition()	int	How far the motor has turned, in encoder ticks since the last reset.
+setTargetPosition(int position)	void	Where RUN_TO_POSITION should go, in encoder ticks. Set it before the mode.		100
+getTargetPosition()	int	The target you set last.
+isBusy()	boolean	True while the motor is still on its way to its target.
+setMode(RunMode mode)	void	Chooses how the motor uses its encoder.	(DcMotor.RunMode.${})${}	DcMotor.RunMode.RUN_USING_ENCODER
+getMode()	DcMotor.RunMode	The mode you set last.
+setZeroPowerBehavior(ZeroPowerBehavior behavior)	void	Chooses whether the motor holds still or rolls freely at zero power.	(DcMotor.ZeroPowerBehavior.${})${}	DcMotor.ZeroPowerBehavior.BRAKE
+getZeroPowerBehavior()	DcMotor.ZeroPowerBehavior	The behavior you set last.
+
+[members DcMotorEx < DcMotor]
+setVelocity(double ticksPerSecond)	void	Holds this speed, in encoder ticks per second.		100
+getVelocity()	double	How fast the motor turns now, in encoder ticks per second.
+setPIDFCoefficients(RunMode mode, PIDFCoefficients pidf)	void	Sets how hard the motor corrects its speed.	(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(${}, ${}, ${}, ${}))${}	DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(10, 0, 0, 12)
+getPIDFCoefficients(RunMode mode)	PIDFCoefficients	How hard the motor corrects its speed.	(DcMotor.RunMode.${})${}	DcMotor.RunMode.RUN_USING_ENCODER
+setTargetPositionTolerance(int tolerance)	void	How close counts as there, in encoder ticks.		10
+
+[members DcMotorSimple]
+setPower(double power)	void	Sets how hard the motor pushes, from -1 to 1. It keeps going until you set it again.		0.5
+getPower()	double	The power you set last.
+setDirection(Direction direction)	void	Flips which way counts as forward. One side of the robot needs REVERSE.	(DcMotor.Direction.${})${}	DcMotor.Direction.REVERSE
+getDirection()	DcMotor.Direction	The direction you set last.
+
+[members CRServo]
+setPower(double power)	void	Sets how fast the servo keeps turning, from -1 to 1.		0.5
+getPower()	double	The power you set last.
+setDirection(Direction direction)	void	Flips which way counts as forward.	(CRServo.Direction.${})${}	CRServo.Direction.REVERSE
+getDirection()	DcMotor.Direction	The direction you set last.
+
+[members Servo]
+setPosition(double position)	void	Turns the servo to a position from 0 to 1. It stays there.		0.5
+getPosition()	double	The position you set last. A servo can't say where it really is.
+setDirection(Direction direction)	void	Swaps which end is 0 and which is 1.	(Servo.Direction.${})${}	Servo.Direction.FORWARD
+getDirection()	Servo.Direction	The direction you set last.
+scaleRange(double min, double max)	void	Makes 0 and 1 mean these two positions instead.		0, 1
+
+[members IMU]
+initialize(IMU.Parameters parameters)	boolean	Tells the IMU how the Control Hub is mounted.		new IMU.Parameters(new RevHubOrientationOnRobot(RevHubOrientationOnRobot.LogoFacingDirection.UP, RevHubOrientationOnRobot.UsbFacingDirection.FORWARD))
+resetYaw()	void	Makes the way the robot faces now count as 0.
+getRobotYawPitchRollAngles()	YawPitchRollAngles	How the robot is turned and tilted.
+
+[members DistanceSensor]
+getDistance(DistanceUnit unit)	double	How far away the nearest thing in front of the sensor is.	(DistanceUnit.${})${}	DistanceUnit.CM
+
+[members TouchSensor]
+isPressed()	boolean	True while something presses it.
+getValue()	double	1 while something presses it, or else 0.
+
+[members ColorSensor]
+red()	int	How much red light comes back.
+green()	int	How much green light comes back.
+blue()	int	How much blue light comes back.
+alpha()	int	How much light comes back in all.
+argb()	int	The color as one number, for Color.colorToHSV.
+
+[members NormalizedColorSensor]
+getNormalizedColors()	NormalizedRGBA	Red, green, blue and alpha, each from 0 to 1.
+setGain(float newGain)	void	Multiplies the colors by this, for when they are too low.		2
+getGain()	float	The gain you set last.
+
+[members ColorRangeSensor < ColorSensor]
+getNormalizedColors()	NormalizedRGBA	Red, green, blue and alpha, each from 0 to 1.
+setGain(float newGain)	void	Multiplies the colors by this, for when they are too low.		2
+getGain()	float	The gain you set last.
+getDistance(DistanceUnit unit)	double	How far away the thing in front of it is, up to 6 inches.	(DistanceUnit.${})${}	DistanceUnit.CM
+
+[members NormalizedRGBA]
+red	float	How much red, from 0 to 1.
+green	float	How much green, from 0 to 1.
+blue	float	How much blue, from 0 to 1.
+alpha	float	How much light in all, from 0 to 1.
+toColor()	int	The color as one number, for Color.colorToHSV.
+
+[members YawPitchRollAngles]
+getYaw(AngleUnit angleUnit)	double	How far the robot has turned. Left is positive.	(AngleUnit.${})${}	AngleUnit.DEGREES
+getPitch(AngleUnit angleUnit)	double	How far the front points up or down.	(AngleUnit.${})${}	AngleUnit.DEGREES
+getRoll(AngleUnit angleUnit)	double	How far the robot leans to one side.	(AngleUnit.${})${}	AngleUnit.DEGREES
+
+[members HardwareMap]
+get(Class type, String name)	DcMotor	Finds a part by the name in the robot configuration.	(DcMotor.class, "${}")${}	DcMotor.class, "left_drive"
+
+[members Telemetry]
+addData(String caption, Object value)	void	Adds a line like "Power: 0.5".	("${}")${}	"Power", 0.5
+addLine(String text)	void	Adds a line of text.	("${}")${}	"Hello"
+update()	void	Sends the lines you added. Nothing shows up until you call it.
+clearAll()	void	Removes every line.
+
+[members ElapsedTime]
+seconds()	double	Seconds since the timer was made or reset.
+milliseconds()	double	Milliseconds since the timer was made or reset.
+reset()	void	Starts the timer again from 0.
+
+[members PIDFCoefficients]
+p	double	How much to correct for how wrong the speed is.
+i	double	How much to correct for how long it has been wrong.
+d	double	How much to correct for how quickly that changes.
+f	double	How much to correct for the target speed itself.
+
+[static DcMotor]
+Direction	static DcMotor.Direction	FORWARD or REVERSE.
+RunMode	static DcMotor.RunMode	How a motor uses its encoder.
+ZeroPowerBehavior	static DcMotor.ZeroPowerBehavior	BRAKE or FLOAT.
+
+[static DcMotorSimple]
+Direction	static DcMotor.Direction	FORWARD or REVERSE.
+
+[static DcMotor.Direction]
+REVERSE	DcMotor.Direction	Positive power turns the motor the other way.
+FORWARD	DcMotor.Direction	The way a motor starts out.
+
+[static DcMotor.RunMode]
+RUN_TO_POSITION	DcMotor.RunMode	Drives to the target position and holds it. Set the target first.
+RUN_USING_ENCODER	DcMotor.RunMode	Power is a steady speed.
+RUN_WITHOUT_ENCODER	DcMotor.RunMode	Power is plain power. The encoder still counts.
+STOP_AND_RESET_ENCODER	DcMotor.RunMode	Stops the motor and makes its position 0.
+
+[static DcMotor.ZeroPowerBehavior]
+BRAKE	DcMotor.ZeroPowerBehavior	Holds still at zero power.
+FLOAT	DcMotor.ZeroPowerBehavior	Rolls freely at zero power.
+
+[static Servo]
+Direction	static Servo.Direction	FORWARD or REVERSE.
+
+[static Servo.Direction]
+FORWARD	Servo.Direction	The way a servo starts out.
+REVERSE	Servo.Direction	Swaps 0 and 1.
+
+[static AngleUnit]
+DEGREES	AngleUnit	A full turn is 360.
+RADIANS	AngleUnit	A full turn is 2 times pi. Math.sin and Math.cos use these.
+normalizeDegrees(double degrees)	double	The same angle, written from -180 to 180.		270.0
+normalizeRadians(double radians)	double	The same angle, written from -pi to pi.		4.0
+
+[static DistanceUnit]
+CM	DistanceUnit	Centimeters.
+INCH	DistanceUnit	Inches.
+MM	DistanceUnit	Millimeters.
+METER	DistanceUnit	Meters.
+
+[static Color]
+colorToHSV(int color, float[] hsv)	void	Fills in the hue (0 to 360), and saturation and value from 0 to 1.		0, new float[3]
+red(int color)	int	The red part, from 0 to 255.		0
+green(int color)	int	The green part, from 0 to 255.		0
+blue(int color)	int	The blue part, from 0 to 255.		0
+
+[static RevHubOrientationOnRobot]
+LogoFacingDirection	static Logo	Which way the REV logo on the Control Hub faces.
+UsbFacingDirection	static Usb	Which way the USB ports on the Control Hub face.
+
+[static Range]
+clip(double number, double min, double max)	double	Keeps a number between a smallest and a largest value.		2.0, -1.0, 1.0
+scale(double n, double x1, double x2, double y1, double y2)	double	Moves a number from the range x1 to x2 into the range y1 to y2.		0.5, 0, 1, 0, 100
+
+[static Math]
+abs(double number)	double	The number without its minus sign.		0.5
+max(double a, double b)	double	The larger of two numbers.		0.5, 1.0
+min(double a, double b)	double	The smaller of two numbers.		0.5, 1.0
+signum(double number)	double	-1, 0 or 1, depending on the sign.		0.5
+sqrt(double number)	double	The square root.		0.5
+pow(double a, double b)	double	The first number to the power of the second.		0.5, 1.0
+hypot(double a, double b)	double	The long side of a right triangle, from the two short ones.		0.5, 1.0
+sin(double number)	double	Sine of an angle in radians.		0.5
+cos(double number)	double	Cosine of an angle in radians.		0.5
+atan2(double a, double b)	double	The angle to a point, in radians. y comes first.		0.5, 1.0
+toRadians(double number)	double	Turns degrees into radians.		0.5
+toDegrees(double number)	double	Turns radians into degrees.		0.5
+PI	double	3.14159...
+
+[static DcMotorEx]
+Direction	static DcMotor.Direction	FORWARD or REVERSE.
+RunMode	static DcMotor.RunMode	How a motor uses its encoder.
+ZeroPowerBehavior	static DcMotor.ZeroPowerBehavior	BRAKE or FLOAT.
+
+[static CRServo]
+Direction	static DcMotor.Direction	FORWARD or REVERSE.
+
+[classes]
+DcMotor	com.qualcomm.robotcore.hardware.DcMotor	A motor.
+ElapsedTime	com.qualcomm.robotcore.util.ElapsedTime	A timer.
+Range	com.qualcomm.robotcore.util.Range	Keeps numbers inside limits.
+Servo	com.qualcomm.robotcore.hardware.Servo	A motor that turns to a position and stays there.
+IMU	com.qualcomm.robotcore.hardware.IMU	The sensor that knows which way the robot faces.
+DistanceSensor	com.qualcomm.robotcore.hardware.DistanceSensor	Measures how far away something is.
+TouchSensor	com.qualcomm.robotcore.hardware.TouchSensor	A button on the robot.
+ColorSensor	com.qualcomm.robotcore.hardware.ColorSensor	Measures the color of something close.
+NormalizedColorSensor	com.qualcomm.robotcore.hardware.NormalizedColorSensor	A color sensor whose colors go from 0 to 1.
+ColorRangeSensor	com.qualcomm.robotcore.hardware.ColorRangeSensor	A color sensor that also measures distance.
+NormalizedRGBA	com.qualcomm.robotcore.hardware.NormalizedRGBA	A color, with each part from 0 to 1.
+DistanceUnit	org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit	CM, INCH, MM or METER.
+Color	android.graphics.Color	Turns a color into its hue.
+AngleUnit	org.firstinspires.ftc.robotcore.external.navigation.AngleUnit	DEGREES or RADIANS.
+RevHubOrientationOnRobot	com.qualcomm.hardware.rev.RevHubOrientationOnRobot	How the Control Hub is mounted.
+HardwareMap	com.qualcomm.robotcore.hardware.HardwareMap	Finds the parts of the robot by name.
+Math		Math functions like abs and max.
+String		Text.
+DcMotorEx	com.qualcomm.robotcore.hardware.DcMotorEx	A motor that can also hold a speed.
+CRServo	com.qualcomm.robotcore.hardware.CRServo	A servo that keeps turning, like a small motor.
+PIDFCoefficients	com.qualcomm.robotcore.hardware.PIDFCoefficients	Four numbers for how a motor corrects its speed.
+DcMotorSimple	com.qualcomm.robotcore.hardware.DcMotorSimple	What motors and continuous servos have in common.
+YawPitchRollAngles	org.firstinspires.ftc.robotcore.external.navigation.YawPitchRollAngles	How the robot is turned and tilted.
+Gamepad	com.qualcomm.robotcore.hardware.Gamepad	A controller.
+Telemetry	org.firstinspires.ftc.robotcore.external.Telemetry	Sends text to the Driver Station.
+LinearOpMode	com.qualcomm.robotcore.eventloop.opmode.LinearOpMode	A program that runs from top to bottom.
+OpMode	com.qualcomm.robotcore.eventloop.opmode.OpMode	A program made of init() and a loop() that repeats.
+
+[new]
+ElapsedTime	()
+PIDFCoefficients	(${}, ${}, ${}, ${})${}
+
+[annotations]
+TeleOp	com.qualcomm.robotcore.eventloop.opmode.TeleOp	Lists this OpMode as a TeleOp, for driving.
+Autonomous	com.qualcomm.robotcore.eventloop.opmode.Autonomous	Lists this OpMode as an autonomous.
+
+[statements]
+while (opModeIsActive())	Repeats until someone presses Stop.	while (opModeIsActive()) {\n\t${}\n}
+if	Runs the lines inside only if something is true.	if (${}) {\n\t${}\n}
+else	Runs when the if was false.	else {\n\t${}\n}
+else if	Checks something else when the if was false.	else if (${}) {\n\t${}\n}
+while	Repeats while something is true.	while (${}) {\n\t${}\n}
+for	Repeats a set number of times.	for (int i = 0; i < ${4}; i++) {\n\t${}\n}
