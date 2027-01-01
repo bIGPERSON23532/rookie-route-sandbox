@@ -53,12 +53,12 @@ public final class Compiler {
 
     private static final Pattern UNKNOWN = Pattern.compile("^cannot find symbol\\s+symbol:\\s*(.+)"), LIBRARY = Pattern.compile("location:\\s*package (?:com\\.qualcomm|org\\.firstinspires)");
 
-    private final JavaCompiler javac = ToolProvider.getSystemJavaCompiler();
-    private final StandardJavaFileManager files = javac.getStandardFileManager(null, Locale.ENGLISH, null);
+    final JavaCompiler javac = ToolProvider.getSystemJavaCompiler();
+    final StandardJavaFileManager files = javac.getStandardFileManager(null, Locale.ENGLISH, null);
 
     public Compiler() {
         try {
-            files.setLocation(StandardLocation.CLASS_PATH, List.of(placeOf(LinearOpMode.class)));
+            files.setLocation(StandardLocation.CLASS_PATH, List.of(placeOf(rookieroute.vision.Eye.class), placeOf(LinearOpMode.class), placeOf(org.opencv.core.Mat.class), placeOf(rookieroute.libs.Clock.class)));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -74,7 +74,7 @@ public final class Compiler {
     }
 
     /** A source file in memory. */
-    private static final class Source extends SimpleJavaFileObject {
+    static final class Source extends SimpleJavaFileObject {
         final String file, text;
         Source(String file, String text) {
             super(URI.create("string:///" + file), JavaFileObject.Kind.SOURCE);
@@ -113,7 +113,7 @@ public final class Compiler {
         }
         if (!ok && problems.isEmpty()) problems.add(new Problem(units.get(0).file, 1, 0, 0, "The compiler stopped without saying why"));
         Map<String, byte[]> classes = new LinkedHashMap<>();
-        if (ok) output.forEach((name, bytes) -> classes.put(name, bytes.toByteArray()));
+        if (ok) output.forEach((name, bytes) -> classes.put(name, RobotTime.in(bytes.toByteArray())));
         return new Result(classes, opModes, problems);
     }
 
@@ -143,7 +143,7 @@ public final class Compiler {
     }
 
     /** The compiler wraps our files in its own, which only keep the path. */
-    private static String fileOf(JavaFileObject source) { return source.getName().replaceFirst(".*/", ""); }
+    static String fileOf(JavaFileObject source) { return source.getName().replaceFirst("^/", ""); }
 
     private static String nameOf(AnnotationTree note) { return note.getAnnotationType().toString().replaceFirst(".*\\.", ""); }
 

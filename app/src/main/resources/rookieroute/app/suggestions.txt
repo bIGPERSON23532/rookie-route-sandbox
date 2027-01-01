@@ -15,6 +15,7 @@ opModeInInit()	boolean	True between Init and Start.
 idle()	void	Gives the rest of the robot a moment. Use it in loops that do nothing else.
 getRuntime()	double	Seconds since the program began.
 resetRuntime()	void	Starts getRuntime() again from 0.
+requestOpModeStop()	void	Ends this OpMode, as the Stop button does.
 
 [members OpMode]
 gamepad1	Gamepad	The first driver's controller.
@@ -23,6 +24,7 @@ telemetry	Telemetry	Sends text to the Driver Station.
 hardwareMap	HardwareMap	Finds the parts of the robot by name.
 getRuntime()	double	Seconds since the program began.
 resetRuntime()	void	Starts getRuntime() again from 0.
+requestOpModeStop()	void	Ends this OpMode, as the Stop button does.
 
 [members Gamepad]
 left_stick_y	float	Left stick, up and down. Up is negative: -1 is all the way up.
@@ -158,6 +160,110 @@ i	double	How much to correct for how long it has been wrong.
 d	double	How much to correct for how quickly that changes.
 f	double	How much to correct for the target speed itself.
 
+[members VisionPortal]
+getCameraState()	VisionPortal.CameraState	What the camera is doing, such as STREAMING.
+stopStreaming()	void	Turns the picture off. It takes a moment.
+resumeStreaming()	void	Turns the picture on again.
+setProcessorEnabled(VisionProcessor processor, boolean enabled)	void	Turns one processor on or off.		aprilTag, true
+getProcessorEnabled(VisionProcessor processor)	boolean	Whether a processor is on.		aprilTag
+getFps()	float	Pictures a second.
+close()	void	Turns the camera off for good.
+
+[members AprilTagProcessor]
+getDetections()	List<AprilTagDetection>	The tags in the newest picture.
+getFreshDetections()	List<AprilTagDetection>	The same, or null if there is no new picture yet.
+setDecimation(float decimation)	void	Lower finds smaller and farther tags. It starts at 3.		2
+
+[members ColorBlobLocatorProcessor]
+getBlobs()	List<ColorBlobLocatorProcessor.Blob>	The blobs in the newest picture, the biggest first.
+addFilter(ColorBlobLocatorProcessor.BlobFilter filter)	void	Leaves out blobs that are too small or have the wrong shape.	(new ColorBlobLocatorProcessor.BlobFilter(ColorBlobLocatorProcessor.BlobCriteria.${}, ${}, ${}))${}	new ColorBlobLocatorProcessor.BlobFilter(ColorBlobLocatorProcessor.BlobCriteria.BY_CONTOUR_AREA, 50, 20000)
+setSort(ColorBlobLocatorProcessor.BlobSort sort)	void	Puts the blobs in another order.	(new ColorBlobLocatorProcessor.BlobSort(ColorBlobLocatorProcessor.BlobCriteria.${}, SortOrder.DESCENDING))${}	new ColorBlobLocatorProcessor.BlobSort(ColorBlobLocatorProcessor.BlobCriteria.BY_CIRCULARITY, com.qualcomm.robotcore.util.SortOrder.DESCENDING)
+
+[members ColorBlobLocatorProcessor.Blob]
+getBoxFit()	RotatedRect	The smallest box around it. Its center says where the blob is.
+getCircle()	Circle	The smallest circle around it.
+getContourArea()	int	How many pixels it fills.
+getCircularity()	double	1 for a perfect circle, and less for other shapes.
+getAspectRatio()	double	Its long side divided by its short side.
+getDensity()	double	How full it is. Dents make it less than 1.
+
+[members RotatedRect]
+center	Point	Its middle, in pixels.
+size	Size	Its width and height, in pixels.
+angle	double	How far it is tilted.
+
+[members Point]
+x	double	Pixels from the left edge of the picture.
+y	double	Pixels from the top edge of the picture.
+
+[members Circle]
+getX()	float	Pixels from the left edge of the picture.
+getY()	float	Pixels from the top edge of the picture.
+getRadius()	float	From its middle to its edge, in pixels.
+
+[members PredominantColorProcessor]
+getAnalysis()	PredominantColorProcessor.Result	The main color in its part of the picture.
+
+[members PredominantColorProcessor.Result]
+closestSwatch	PredominantColorProcessor.Swatch	The color of yours that is the closest.
+
+[members AprilTagDetection]
+ftcPose	AprilTagPoseFtc	Where the tag is from the camera. Null if its size isn't known.
+robotPose	Pose3D	Where the robot is on the field, if you called setCameraPose().
+
+[members AprilTagSingleDetection < AprilTagDetection]
+id	int	The tag's number.
+metadata	AprilTagMetadata	Its name and size. Null if it isn't in the tag library.
+
+[members AprilTagMetadata]
+id	int	The tag's number.
+name	String	The tag's name.
+tagsize	double	How wide the black square is.
+
+[members AprilTagPoseFtc]
+range	double	How far away the tag is, along the floor.
+bearing	double	How far to the left the camera has to turn to face the tag.
+yaw	double	How far the tag is turned. 0 when you are straight in front of it.
+x	double	How far to the right the tag is.
+y	double	How far ahead the tag is.
+z	double	How far above the camera the tag is.
+pitch	double	How far the tag leans.
+roll	double	How far the tag is tilted sideways.
+elevation	double	The angle up to the tag.
+
+[members Pose3D]
+getPosition()	Position	Where it is.
+getOrientation()	YawPitchRollAngles	How it is turned.
+
+[members Position]
+x	double	To the right, from the middle of the field.
+y	double	Away from the drivers, from the middle of the field.
+z	double	Up from the floor.
+
+[static VisionPortal]
+easyCreateWithDefaults(CameraName camera, VisionProcessor... processors)	VisionPortal	Turns a camera on, with processors that look for things.	(hardwareMap.get(WebcamName.class, "${}"), ${})${}	hardwareMap.get(WebcamName.class, "Webcam 1"), AprilTagProcessor.easyCreateWithDefaults()
+CameraState	static VisionPortal.CameraState	What a camera can be doing.
+
+[static VisionPortal.CameraState]
+STREAMING	VisionPortal.CameraState	Taking pictures.
+CAMERA_DEVICE_READY	VisionPortal.CameraState	Ready, and not taking pictures.
+
+[static ColorRange]
+RED	ColorRange	Red blocks.
+BLUE	ColorRange	Blue blocks.
+YELLOW	ColorRange	Yellow blocks.
+ARTIFACT_PURPLE	ColorRange	Purple balls.
+ARTIFACT_GREEN	ColorRange	Green balls.
+GREEN	ColorRange	Any other green.
+
+[static ImageRegion]
+entireFrame()	ImageRegion	The whole picture.
+asUnityCenterCoordinates(double left, double top, double right, double bottom)	ImageRegion	A part of the picture, from -1 to 1. 0 is the middle, and up is positive.		-0.5, 0.5, 0.5, -0.5
+asImageCoordinates(int left, int top, int right, int bottom)	ImageRegion	A part of the picture, in pixels.		100, 100, 200, 200
+
+[static AprilTagProcessor]
+easyCreateWithDefaults()	AprilTagProcessor	Makes a processor that finds AprilTags.
+
 [static DcMotor]
 Direction	static DcMotor.Direction	FORWARD or REVERSE.
 RunMode	static DcMotor.RunMode	How a motor uses its encoder.
@@ -244,6 +350,15 @@ Servo	com.qualcomm.robotcore.hardware.Servo	A motor that turns to a position and
 IMU	com.qualcomm.robotcore.hardware.IMU	The sensor that knows which way the robot faces.
 DistanceSensor	com.qualcomm.robotcore.hardware.DistanceSensor	Measures how far away something is.
 TouchSensor	com.qualcomm.robotcore.hardware.TouchSensor	A button on the robot.
+WebcamName	org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName	A webcam.
+VisionPortal	org.firstinspires.ftc.vision.VisionPortal	Turns a camera on.
+AprilTagProcessor	org.firstinspires.ftc.vision.apriltag.AprilTagProcessor	Finds AprilTags in what a camera sees.
+AprilTagDetection	org.firstinspires.ftc.vision.apriltag.AprilTagDetection	A tag, or a few together, that a camera saw.
+AprilTagSingleDetection	org.firstinspires.ftc.vision.apriltag.AprilTagSingleDetection	One tag that a camera saw.
+ColorBlobLocatorProcessor	org.firstinspires.ftc.vision.opencv.ColorBlobLocatorProcessor	Finds things of one color in what a camera sees.
+PredominantColorProcessor	org.firstinspires.ftc.vision.opencv.PredominantColorProcessor	Uses a part of the camera's picture as a color sensor.
+ColorRange	org.firstinspires.ftc.vision.opencv.ColorRange	The colors that count as a match.
+ImageRegion	org.firstinspires.ftc.vision.opencv.ImageRegion	A part of the picture to look in.
 ColorSensor	com.qualcomm.robotcore.hardware.ColorSensor	Measures the color of something close.
 NormalizedColorSensor	com.qualcomm.robotcore.hardware.NormalizedColorSensor	A color sensor whose colors go from 0 to 1.
 ColorRangeSensor	com.qualcomm.robotcore.hardware.ColorRangeSensor	A color sensor that also measures distance.

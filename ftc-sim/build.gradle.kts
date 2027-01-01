@@ -14,5 +14,11 @@ val libraryTest by tasks.registering(JavaExec::class) {
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass = "ftcsim.LibraryTest"
 }
+val samplesTest by tasks.registering(JavaExec::class) {
+    description = "Compiles FIRST's sample programs with the library, and runs each one for a moment."
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass = "ftcsim.SamplesTest"
+    args(file("samples").path)
+}
 tasks.named<Test>("test") { enabled = false }
-tasks.named("check") { dependsOn(libraryTest) }
+tasks.named("check") { dependsOn(libraryTest, samplesTest) }

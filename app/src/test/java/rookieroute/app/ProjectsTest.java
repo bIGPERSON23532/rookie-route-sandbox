@@ -92,7 +92,7 @@ class ProjectsTest {
     @Test void everyStarterCompilesAndUsesItsOwnRobot() {
         for (StarterCode.Start start : StarterCode.ALL) {
             Compiler.Result result = new Compiler().compile(start.files());
-            assertTrue(result.ok() && result.opModes().size() == start.files().size(), start.title() + " " + result.problems());
+            assertTrue(result.ok() && result.opModes().size() == start.files().keySet().stream().filter(f -> !f.endsWith("Constants.java")).count(), start.title() + " " + result.problems());
         }
     }
 

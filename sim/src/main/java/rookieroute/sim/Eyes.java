@@ -31,14 +31,14 @@ final class Eyes {
     private static final double[] GREY = {0.25, 0.25, 0.25};
 
     private final World world;
-    private final RobotSetup.Kind kind;
+    private final RobotSetup setup;
     private final DRay ray = OdeHelper.createRay(null, 1);
     private final DContactGeomBuffer hit = new DContactGeomBuffer(1);
     private final DVector3 from = new DVector3(), way = new DVector3();
     /** What the last look ended on, or null. */
     private DGeom seen;
 
-    Eyes(World world, RobotSetup.Kind kind) { this.world = world; this.kind = kind; }
+    Eyes(World world, RobotSetup setup) { this.world = world; this.setup = setup; }
 
     double[] read(Sensor sensor) {
         return switch (sensor.device().type()) {
@@ -66,11 +66,11 @@ final class Eyes {
         double[] light = GREY;
         if (sensor.place() == Place.NEXT_BALL) {
             away = world.nextBallAway();
-            if (away < NOTHING) light = PieceColor.of(kind, world.nextBall()).light;
+            if (away < NOTHING) light = PieceColor.of(world.field, world.nextBall()).light;
         } else {
             away = look(sensor, 0, 0, COLOR_FARTHEST);
             int piece = seen == null ? -1 : world.pieces.indexOf(seen.getBody());
-            if (piece >= 0) light = PieceColor.of(kind, piece).light;
+            if (piece >= 0) light = PieceColor.of(world.field, piece).light;
         }
         double[] read = new double[4];
         double back = away >= NOTHING ? 0 : BRIGHT / (1 + away * away / (FADES * FADES));
@@ -81,7 +81,7 @@ final class Eyes {
 
     /** How far away the nearest thing is, or NOTHING if there is none within reach. */
     private double look(Sensor sensor, double across, double angle, double reach) {
-        SensorShape at = SensorShape.of(kind, sensor.device().type(), sensor.place());
+        SensorShape at = SensorShape.of(setup, sensor.device().type(), sensor.place());
         DBody body = sensor.place() == Place.CLAW ? world.claw() : world.chassis;
         double inside = sensor.place() == Place.CLAW ? 0 : INSIDE, facing = Math.toRadians(at.turned());
         double fx = Math.cos(facing), fy = Math.sin(facing);

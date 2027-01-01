@@ -37,6 +37,7 @@ final class RobotModel {
     private final Map<String, List<Node>> lines = new HashMap<>();
     private final Material red = Paint3D.unlit(Look.RED);
     private String lined;
+    private final double radius;
 
     final RobotSetup setup;
 
@@ -45,24 +46,27 @@ final class RobotModel {
         RobotSetup.Kind kind = setup.kind();
         paint = Paint3D.parts(look, false);
         boolean mecanum = kind.mecanum;
-        double inner = WIDTH - 0.1;
+        // A little narrower than the physics, so that the wheels are inside
+        double length = setup.build().length(), width = setup.build().width() - World.ROBOT_SIZE + WIDTH;
+        radius = WHEEL * setup.build().wheel() / 96;
+        double inner = width - 0.1;
         Solid hub = new Solid(), body = new Solid();
         if (kind.launches) LauncherModel.chassis(body, hub);
         else {
-            hub.box("hub", 0.1, 0.03, 0.14, -LENGTH / 2 + 0.08, BODY_Y + 0.043, 0, 0.012);
-            for (double z : new double[] {-0.036, -0.012, 0.012, 0.036}) hub.at(chain(move(-LENGTH / 2 + 0.055, BODY_Y + 0.0586, z), turn(90, Rotate.X_AXIS))).rod("hole", 0.006, 0.001, 0, 0, 0);
-            body.box("body", LENGTH, 0.074, inner, 0, BODY_Y, 0, 0.032).box("frame", LENGTH - 0.06, 0.02, inner - 0.05, 0, 0.052, 0, 0.008);
+            hub.box("hub", 0.1, 0.03, 0.14, -length / 2 + 0.08, BODY_Y + 0.043, 0, 0.012);
+            for (double z : new double[] {-0.036, -0.012, 0.012, 0.036}) hub.at(chain(move(-length / 2 + 0.055, BODY_Y + 0.0586, z), turn(90, Rotate.X_AXIS))).rod("hole", 0.006, 0.001, 0, 0, 0);
+            body.box("body", length, 0.074, inner, 0, BODY_Y, 0, 0.032).box("frame", length - 0.06, 0.02, inner - 0.05, 0, 0.052, 0, 0.008);
         }
-        for (double z : kind.launches ? new double[] {-0.145, 0.145} : new double[] {-0.06, 0, 0.06}) body.at(chain(move(LENGTH / 2 - 0.05, BODY_Y + 0.0374, z), turn(90, Rotate.X_AXIS))).rod("front", 0.018, 0.003, 0, 0, 0);
+        for (double z : kind.launches ? new double[] {-0.145, 0.145} : new double[] {-0.06, 0, 0.06}) body.at(chain(move(length / 2 - 0.05, BODY_Y + 0.0374, z), turn(90, Rotate.X_AXIS))).rod("front", 0.018, 0.003, 0, 0, 0);
         body.at(Solid.HERE);
         String[] ids = mecanum ? new String[] {World.FRONT_LEFT, World.BACK_LEFT, World.FRONT_RIGHT, World.BACK_RIGHT} : new String[] {World.LEFT, World.LEFT, World.RIGHT, World.RIGHT};
         for (int i = 0; i < 4; i++) {
             int end = i % 2 == 0 ? 1 : -1, side = i < 2 ? -1 : 1;
-            double x = end * (LENGTH / 2 - 0.066);
-            body.rod("frame", 0.012, 0.03, x, WHEEL, side * (WIDTH / 2 - 0.05));
+            double x = end * (length / 2 - 0.01 - radius);
+            body.rod("frame", 0.012, 0.03, x, radius, side * (width / 2 - 0.05));
             wheels[i] = new Rotate(0, Rotate.Z_AXIS);
             Group wheel = part(ids[i], mecanum ? mecanumWheel(end * side) : tractionWheel());
-            wheel.getTransforms().addAll(move(x, WHEEL, side * (WIDTH / 2 - 0.022)), wheels[i]);
+            wheel.getTransforms().addAll(move(x, radius, side * (width / 2 - 0.022)), wheels[i], new javafx.scene.transform.Scale(radius / WHEEL, radius / WHEEL, 1));
             node.getChildren().add(wheel);
         }
         node.getChildren().addAll(body.build(paint), part(World.IMU, hub)); // the IMU is inside the Control Hub
@@ -74,8 +78,9 @@ final class RobotModel {
     /** A small dark board with what the sensor looks or feels with on it. Its front is where the physics has it. */
     Group sensor(RobotSetup.Sensor sensor) {
         RobotSetup.Type type = sensor.device().type();
-        SensorShape at = SensorShape.of(setup.kind(), type, sensor.place());
+        SensorShape at = SensorShape.of(setup, type, sensor.place());
         Solid s = new Solid();
+        if (type == RobotSetup.Type.CAMERA) return camera(sensor, at);
         boolean upright = sensor.place() == RobotSetup.Place.ARM_DOWN;
         if (upright) s.box("frame", 0.02, 0.026, 0.03, 0, -0.02, 0, 0.004).box("front", 0.012, 0.012, 0.016, 0, -0.006, 0, 0.004);
         else {
@@ -89,6 +94,16 @@ final class RobotModel {
         Group group = part(sensor.device().id(), s);
         double up = setup.kind().launches && sensor.place() == RobotSetup.Place.FRONT ? 0.043 : 0; // drawn above the corner rollers, which would hide it
         group.getTransforms().addAll(move(at.forward(), at.up() + up, -at.left()), turn(at.turned(), Rotate.Y_AXIS));
+        return group;
+    }
+
+    /** A webcam on a post. The front of its lens is where the physics has it. */
+    private Group camera(RobotSetup.Sensor camera, SensorShape at) {
+        double post = at.up() - 0.016 - TOP;
+        Solid s = new Solid().box("rubber", 0.028, 0.03, 0.09, -0.02, 0, 0, 0.012).box("frame", 0.014, post, 0.014, -0.02, -0.016 - post / 2, 0, 0.003).box("frame", 0.05, 0.006, 0.04, -0.02, -0.016 - post + 0.003, 0, 0.002);
+        s.at(turn(90, Rotate.Y_AXIS)).rod("frame", 0.0125, 0.008, 0, 0, -0.005).rod("hole", 0.0085, 0.002, 0, 0, -0.001).at(Solid.HERE);
+        Group group = part(camera.device().id(), s);
+        group.getTransforms().addAll(move(at.forward(), at.up(), -at.left()), turn(at.turned(), Rotate.Y_AXIS), turn(at.tilted(), Rotate.Z_AXIS));
         return group;
     }
 
@@ -186,7 +201,7 @@ final class RobotModel {
     /** Turns the wheels and moves the parts to match the robot. */
     void show(RobotState state) {
         double[] rolled = {state.frontLeft(), state.backLeft(), state.frontRight(), state.backRight()};
-        for (int i = 0; i < 4; i++) wheels[i].setAngle(-Math.toDegrees(rolled[i] / WHEEL));
+        for (int i = 0; i < 4; i++) wheels[i].setAngle(-Math.toDegrees(rolled[i] / radius));
         moving.forEach(part -> part.show(state));
     }
 

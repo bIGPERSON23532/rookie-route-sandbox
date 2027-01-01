@@ -49,6 +49,9 @@ final class StationPanel extends ScrollPane {
     /** Whether the configuration should show, and whether it already does. */
     private boolean configuring, configurationShown;
     private Compiler.Problem problem;
+    /** What was on the screen at the moment the timeline looks at, or null for now. */
+    private String lookedAt;
+    void lookAt(String telemetry) { lookedAt = telemetry; }
 
     StationPanel(Driver driver, Window window, Names names) {
         this.driver = driver;
@@ -97,7 +100,7 @@ final class StationPanel extends ScrollPane {
         if (problem != null) content.getChildren().add(errorBox(problem.message(), problem.file(), problem.line()));
         else if (error != null) content.getChildren().add(errorBox(error.message(), error.file(), error.line()));
         else content.getChildren().add(status);
-        if (autonomous && !busy) {
+        if (autonomous && !busy && driver.field().match() == null) {
             CheckBox limit = new CheckBox("Stop after 30 seconds");
             limit.setSelected(driver.isLimited());
             limit.setOnAction(e -> driver.setLimited(limit.isSelected()));
@@ -124,7 +127,8 @@ final class StationPanel extends ScrollPane {
         main.setDisable(!usable);
         switch (driver.state()) {
             case STOPPED -> { main.setText("INIT"); main.setGraphic(null); main.setAccessibleText("Init"); }
-            case READY -> { main.setText(null); main.setGraphic(Ui.icon(Ui.PLAY, "main-icon", 2.4)); main.setAccessibleText("Start"); main.getStyleClass().add("start"); }
+            case READY -> { main.setText(null); // as on a Driver Station
+                main.setGraphic(Ui.icon(Ui.PLAY, "main-icon", 2.4)); main.setAccessibleText("Start"); main.getStyleClass().add("start"); }
             case RUNNING, STOPPING -> { main.setText(null); main.setGraphic(Ui.icon(Ui.SQUARE, "main-icon", 2.1)); main.setAccessibleText("Stop"); main.getStyleClass().add("stop"); }
         }
         GridPane row = new GridPane();
@@ -269,11 +273,12 @@ final class StationPanel extends ScrollPane {
     /** Refreshes the clock, telemetry and status. Call every frame. */
     void update() {
         Compiler.OpModeInfo opMode = driver.selected();
-        boolean autonomous = opMode != null && opMode.kind() == Kind.AUTONOMOUS, countdown = autonomous && driver.isLimited();
+        boolean autonomous = opMode != null && opMode.kind() == Kind.AUTONOMOUS, countdown = autonomous && (driver.isLimited() || driver.field().match() != null && driver.field().match().phase() != rookieroute.game.Match.Phase.PRACTICE);
         int seconds = countdown ? (int) Math.ceil(Driver.AUTONOMOUS_SECONDS - driver.seconds()) : (int) driver.seconds();
         set(clock, seconds / 60 + ":" + String.format("%02d", Math.max(0, seconds % 60)));
-        set(telemetry, driver.telemetry().isEmpty() ? "Nothing sent yet" : driver.telemetry());
-        set(status, driver.isStuck() ? "Your code is in a loop that never waits. STOP will end it." : switch (driver.state()) {
+        String sent = lookedAt != null ? lookedAt : driver.telemetry();
+        set(telemetry, sent.isEmpty() ? "Nothing sent yet" : sent);
+        set(status, driver.stopped() != null ? "Stopped in your code." : driver.isPaused() ? "Paused." : driver.isStuck() ? "Your code is in a loop that never waits. STOP will end it." : switch (driver.state()) {
             case STOPPED -> driver.isLoaded() ? "Press INIT to get the robot ready." : "Compiling your program.";
             case READY -> "Ready. Press START to run it.";
             case RUNNING -> autonomous ? "Running on its own." : pads[0].name == null ? "Running. Drive with your keyboard." : "Running. Drive with your gamepad.";

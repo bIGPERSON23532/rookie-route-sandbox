@@ -62,6 +62,12 @@ final class Settings {
     void setGlides(boolean on) { setOn("glide", on); }
     boolean showsTrail() { return isOn("trail", true); }
     void setShowsTrail(boolean on) { setOn("trail", on); }
+    /** Whether the picture of the robot's camera is on the field. */
+    boolean showsCamera() { return isOn("camera-picture", true); }
+    void setShowsCamera(boolean on) { setOn("camera-picture", on); }
+    /** Whether a program may look through this computer's own camera. */
+    boolean laptopCamera() { return isOn("laptop-camera", false); }
+    void setLaptopCamera(boolean on) { setOn("laptop-camera", on); }
     /** In percent. */
     int deadZone() { return number("dead-zone", USUAL_DEAD_ZONE, 0, LARGEST_DEAD_ZONE); }
     void setDeadZone(int percent) { set("dead-zone", String.valueOf(percent)); }

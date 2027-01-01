@@ -48,7 +48,11 @@ class SuggestTest {
     @Test void everythingItSuggestsCompilesAndRuns() throws Exception {
         Map<String, String> values = Map.ofEntries(Map.entry("LinearOpMode", "this"), Map.entry("OpMode", "this"), Map.entry("Gamepad", "gamepad1"), Map.entry("DcMotor", "motor"), Map.entry("DcMotorEx", "fast"), Map.entry("DcMotorSimple", "simple"),
                 Map.entry("CRServo", "feeder"), Map.entry("Servo", "claw"), Map.entry("IMU", "imu"), Map.entry("YawPitchRollAngles", "angles"), Map.entry("HardwareMap", "hardwareMap"), Map.entry("Telemetry", "telemetry"), Map.entry("ElapsedTime", "timer"), Map.entry("PIDFCoefficients", "pidf"),
-                Map.entry("DistanceSensor", "distance"), Map.entry("TouchSensor", "touch"), Map.entry("ColorSensor", "color"), Map.entry("NormalizedColorSensor", "normalized"), Map.entry("ColorRangeSensor", "range"), Map.entry("NormalizedRGBA", "rgba"));
+                Map.entry("DistanceSensor", "distance"), Map.entry("TouchSensor", "touch"), Map.entry("ColorSensor", "color"), Map.entry("NormalizedColorSensor", "normalized"), Map.entry("ColorRangeSensor", "range"), Map.entry("NormalizedRGBA", "rgba"),
+                Map.entry("VisionPortal", "portal"), Map.entry("AprilTagProcessor", "aprilTag"), Map.entry("AprilTagDetection", "detection"), Map.entry("AprilTagSingleDetection", "single"), Map.entry("AprilTagMetadata", "single.metadata"),
+                Map.entry("AprilTagPoseFtc", "single.ftcPose"), Map.entry("Pose3D", "single.robotPose"), Map.entry("Position", "single.robotPose.getPosition()"),
+                Map.entry("ColorBlobLocatorProcessor", "finder"), Map.entry("ColorBlobLocatorProcessor.Blob", "blob"), Map.entry("RotatedRect", "blob.getBoxFit()"), Map.entry("Point", "blob.getBoxFit().center"), Map.entry("Circle", "blob.getCircle()"),
+                Map.entry("PredominantColorProcessor", "middle"), Map.entry("PredominantColorProcessor.Result", "middle.getAnalysis()"));
         for (Kind robot : List.of(Kind.ARM, Kind.LAUNCHER)) {
             RobotSetup setup = RobotSetup.of(robot);
             for (RobotSetup.Type type : RobotSetup.Type.values()) if (type.isAdded()) setup = setup.add(type, setup.freePlaces(type).get(0));
@@ -60,7 +64,7 @@ class SuggestTest {
             });
             Library.STATICS.forEach((type, members) -> use(type, members, lines));
             Library.NEW.forEach((type, after) -> lines.add("use(new " + type + after.replaceFirst("\\)\\$\\{}$", ")").replace("${}", "1") + ");"));
-            StringBuilder imports = new StringBuilder();
+            StringBuilder imports = new StringBuilder("import java.util.List;\nimport org.firstinspires.ftc.vision.apriltag.*;\nimport org.firstinspires.ftc.vision.opencv.*;\nimport org.opencv.core.*;\nimport org.firstinspires.ftc.robotcore.external.navigation.*;\n"); // for the types that are never suggested by themselves
             for (var some : List.of(Library.CLASSES, Library.ANNOTATIONS)) some.values().forEach(t -> { if (!t.from().isEmpty()) imports.append("import ").append(t.from()).append(";\n"); });
             String motor = setup.devices().stream().filter(d -> d.type() == RobotSetup.Type.MOTOR).map(built::name).findFirst().orElseThrow();
             String source = imports + """
@@ -82,6 +86,15 @@ class SuggestTest {
                             NormalizedColorSensor normalized = hardwareMap.get(NormalizedColorSensor.class, "sensor_color");
                             ColorRangeSensor range = hardwareMap.get(ColorRangeSensor.class, "sensor_color");
                             NormalizedRGBA rgba = normalized.getNormalizedColors();
+                            AprilTagProcessor aprilTag = AprilTagProcessor.easyCreateWithDefaults();
+                            ColorBlobLocatorProcessor finder = new ColorBlobLocatorProcessor.Builder().setTargetColorRange(new ColorRange(ColorSpace.RGB, new Scalar(40, 40, 40), new Scalar(255, 255, 255)))
+                                    .setContourMode(ColorBlobLocatorProcessor.ContourMode.EXTERNAL_ONLY).build();
+                            PredominantColorProcessor middle = new PredominantColorProcessor.Builder().setRoi(ImageRegion.entireFrame()).setSwatches(PredominantColorProcessor.Swatch.values()).build();
+                            VisionPortal portal = VisionPortal.easyCreateWithDefaults(hardwareMap.get(WebcamName.class, "Webcam 1"), aprilTag, finder, middle);
+                            sleep(1000);
+                            ColorBlobLocatorProcessor.Blob blob = finder.getBlobs().get(0);
+                            AprilTagDetection detection = aprilTag.getDetections().get(0);
+                            AprilTagSingleDetection single = (AprilTagSingleDetection) detection;
                             YawPitchRollAngles angles = imu.getRobotYawPitchRollAngles();
                             LINES
                             telemetry.addLine("used " + used);
@@ -132,6 +145,8 @@ class SuggestTest {
         assertEquals(List.of("claw_servo"), labels(program("Servo c = hardwareMap.get(Servo.class, \"|"), false, Kind.ARM));
         assertEquals(List.of(), labels(program("telemetry.addLine(\"left|")));
         RobotSetup setup = RobotSetup.of(Kind.LAUNCHER);
+        Suggest.Found webcams = Suggest.at("class A { void b() { hardwareMap.get(WebcamName.class, \"Webcam ", "class A { void b() { hardwareMap.get(WebcamName.class, \"Webcam ".length(), false, RobotSetup.of(Kind.ARM).add(RobotSetup.Type.CAMERA, RobotSetup.Place.FRONT), List.of());
+        assertEquals("Webcam 1", webcams.options().get(0).label());
         for (RobotSetup.Device d : setup.devices()) assertTrue(labels(program("x = hardwareMap.get(" + d.type().className + ".class, \"|"), false, Kind.LAUNCHER).contains(setup.name(d)), d.id());
         assertTrue(options(program("Servo claw = hardwareMap.|"), false, Kind.ARM).get(0).insert().contains("Servo.class"));
         assertTrue(options(program("imu = hardwareMap.|", "IMU imu;"), false, Kind.ARM).get(0).insert().contains("IMU.class"));

@@ -1,7 +1,7 @@
 package com.qualcomm.robotcore.eventloop.opmode;
 
-import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.SimGamepad;
 import ftcsim.RobotBridge;
 import ftcsim.SimClock;
 import ftcsim.SimTelemetry;
@@ -15,11 +15,15 @@ public final class OpModeRunner {
         SimClock.use(bridge);
         opMode.bridge = bridge;
         opMode.hardwareMap = hardwareMap;
-        opMode.gamepad1 = new Gamepad();
-        opMode.gamepad2 = new Gamepad();
+        opMode.gamepad1 = SimGamepad.connect(1, bridge);
+        opMode.gamepad2 = SimGamepad.connect(2, bridge);
         opMode.telemetry = new SimTelemetry(bridge);
         opMode.refreshGamepad();
         opMode.resetRuntime(); // as the SDK does when Init is pressed
-        opMode.run();
+        try {
+            opMode.run();
+        } catch (OpMode.ForceStopException asked) {
+            // terminateOpModeNow()
+        }
     }
 }

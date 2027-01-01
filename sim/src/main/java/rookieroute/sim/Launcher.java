@@ -37,7 +37,9 @@ final class Launcher {
     }
 
     private final World world;
-    private final Motor intake = new Motor(1, INTAKE_FASTEST), launcher = new Motor(1, LAUNCHER_FASTEST);
+    private final Motor intake, launcher;
+    /** How many times faster each is geared than usual. */
+    private final double takes, throwsFaster;
     /** What each servo was told, with power that pulls balls in or feeds them positive. */
     private double feeder, leftCorner, rightCorner;
     /** The balls inside, the next one to be thrown first. */
@@ -48,7 +50,7 @@ final class Launcher {
     private final Map<DBody, Double> leaving = new HashMap<>();
     private double feederTurn, intakeTurn, launcherTurn;
 
-    Launcher(World world) { this.world = world; world.motors.put(World.INTAKE, intake); world.motors.put(World.LAUNCHER, launcher); }
+    Launcher(World world, Build build, double battery) { takes = build.faster(World.INTAKE); throwsFaster = build.faster(World.LAUNCHER); this.world = world; intake = new Motor(1, INTAKE_FASTEST * battery); launcher = new Motor(1, LAUNCHER_FASTEST * battery); world.motors.put(World.INTAKE, intake); world.motors.put(World.LAUNCHER, launcher); }
 
     void setServo(String servo, double power) {
         switch (servo) { // the feeder and the right corner are mounted mirrored
@@ -73,10 +75,10 @@ final class Launcher {
     /** Call before the physics moves. */
     void step(double seconds) {
         turn(intake, INTAKE_TIME, seconds);
-        turn(launcher, SPIN_UP_TIME, seconds);
-        double pull = intake.speed / INTAKE_FASTEST;
+        turn(launcher, SPIN_UP_TIME * throwsFaster, seconds);
+        double pull = intake.speed / INTAKE_FASTEST * takes;
         intakeTurn += pull * 22 * seconds;
-        launcherTurn += launcher.speed / 28 * 2 * Math.PI * seconds;
+        launcherTurn += throwsFaster * launcher.speed / 28 * 2 * Math.PI * seconds;
         feederTurn += feeder * 9 * seconds;
         leaving.replaceAll((ball, left) -> isInMouth(ball) ? pushOut(ball) : left - seconds);
         leaving.values().removeIf(left -> left <= 0);
@@ -86,7 +88,7 @@ final class Launcher {
             DVector3 at = new DVector3();
             for (DBody ball : world.pieces) {
                 if (loaded.size() == ROOM) break;
-                if (isLoaded(ball) || leaving.containsKey(ball)) continue;
+                if (world.isInRobot(ball) || leaving.containsKey(ball) || world.wide(ball) > 2.1 * BALL) continue; // NECTAR is too big
                 world.chassis.getPosRelPoint(ball.getPosition(), at);
                 boolean roomAtMouth = loaded.isEmpty() || loaded.get(loaded.size() - 1).along > GAP;
                 if (roomAtMouth && at.get0() > 0.15 && at.get0() < World.ROBOT_SIZE / 2 + BALL + 0.015 && Math.abs(at.get1()) < reach && at.get2() < 0.09) take(ball, 0, at.get1());
@@ -134,7 +136,7 @@ final class Launcher {
     }
 
     private void launch(DBody ball) {
-        double speed = launcher.speed * THROW;
+        double speed = launcher.speed * THROW * throwsFaster;
         release(ball, MUZZLE, 0, Math.max(WEAKEST, speed * Math.cos(ANGLE)), Math.max(0, speed * Math.sin(ANGLE)));
         launcher.speed *= KEEPS;
     }
@@ -166,6 +168,7 @@ final class Launcher {
 
     boolean isLoaded(DBody ball) { return loaded.stream().anyMatch(l -> l.ball == ball); }
     boolean passes(DBody ball) { return leaving.containsKey(ball); }
+    List<DBody> balls() { return loaded.stream().map(l -> l.ball).toList(); }
     int count() { return loaded.size(); }
     /** The ball that will be launched next. */
     DBody next() { return loaded.isEmpty() ? null : loaded.get(0).ball; }

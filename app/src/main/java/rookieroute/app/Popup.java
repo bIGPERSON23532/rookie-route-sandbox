@@ -41,7 +41,7 @@ final class Popup {
     interface NameAction { void accept(String name) throws IOException; }
 
     /** Asks for a name. The check says what is wrong with one, or null. */
-    static void askName(StackPane root, String title, String label, String suggestion, String verb, UnaryOperator<String> check, NameAction action, Node... more) {
+    static TextField askName(StackPane root, String title, String label, String suggestion, String verb, UnaryOperator<String> check, NameAction action, Node... more) {
         Popup popup = new Popup(root);
         TextField name = new TextField(suggestion);
         name.setAccessibleText(label);
@@ -61,6 +61,7 @@ final class Popup {
         VBox field = new VBox(6, Ui.label(label, "heading"), name, wrong), extra = new VBox(8, more);
         Ui.show(extra, more.length > 0);
         popup.show(name, Ui.label(title, "title"), field, extra, buttons);
+        return name;
     }
 
     void close() {

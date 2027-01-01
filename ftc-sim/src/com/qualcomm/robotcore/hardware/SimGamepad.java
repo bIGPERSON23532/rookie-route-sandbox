@@ -1,8 +1,18 @@
 package com.qualcomm.robotcore.hardware;
 
+import ftcsim.RobotBridge;
+
 /** Simulator only, not part of the FTC SDK. Lives here to reach package-private state. */
 public final class SimGamepad {
     private SimGamepad() {}
+
+    /** The gamepad that driver 1 or 2 holds, which can shake. */
+    public static Gamepad connect(int number, RobotBridge bridge) {
+        Gamepad gamepad = new Gamepad();
+        gamepad.number = number;
+        gamepad.bridge = bridge;
+        return gamepad;
+    }
 
     /** Copies in a state array laid out as RobotBridge.readGamepad1 describes. */
     public static void update(Gamepad gamepad, double[] state) {
@@ -28,6 +38,7 @@ public final class SimGamepad {
         gamepad.start = (buttons & 1 << 12) != 0;
         gamepad.back = (buttons & 1 << 13) != 0;
         gamepad.guide = (buttons & 1 << 14) != 0;
+        gamepad.touchpad = (buttons & 1 << 15) != 0;
         gamepad.afterUpdate();
     }
 }

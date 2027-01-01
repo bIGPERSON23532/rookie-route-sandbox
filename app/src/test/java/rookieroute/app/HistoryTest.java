@@ -75,7 +75,7 @@ class HistoryTest {
         History history = new History(folder);
         assertEquals(List.of("5 SENT", "4 SENT"), list(history));
         assertThrows(IOException.class, () -> history.read(history.versions().get(0)));
-        assertEquals(Map.of("In.java", "x"), history.read(history.versions().get(1)));
+        assertEquals(Map.of("a/Out.java", "x", "In.java", "x"), history.read(history.versions().get(1)));
         history.keep(code("a"), Why.OPENED, 7);
         assertEquals(3, history.versions().size());
     }

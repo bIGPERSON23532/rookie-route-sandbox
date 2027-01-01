@@ -33,8 +33,8 @@ final class Suggest {
     private static final List<String> TYPE_WORDS = List.of("double", "int", "boolean", "long", "float");
     private static final String TYPE = "(?:[A-Z]\\w*(?:\\.[A-Z]\\w*)?|" + String.join("|", TYPE_WORDS) + ")(?:\\[\\])?";
     private static final Pattern VARIABLE = Pattern.compile("[{}]|\\b(" + TYPE + ")\\s+([A-Za-z_]\\w*)\\s*(?=[=;,):])"),
-            METHOD = Pattern.compile("([\\w \\t]*)\\b(void|" + TYPE + ")\\s+([a-z]\\w*)\\s*\\(([^()]*)\\)\\s*(?:throws \\w+\\s*)?\\{"),
-            NAME = Pattern.compile("\\bhardwareMap\\s*\\.\\s*(?:(?:get|tryGet)\\(\\s*(\\w+)\\.class\\s*,|(dcMotor|servo|crservo)\\s*\\.\\s*get\\()\\s*\"(\\w*)$"),
+            METHOD = Pattern.compile("\\b(void|" + TYPE + ")\\s+([a-z]\\w*)\\s*\\(([^()]*)\\)\\s*(?:throws \\w+\\s*)?\\{"),
+            NAME = Pattern.compile("\\bhardwareMap\\s*\\.\\s*(?:(?:get|tryGet)\\(\\s*(\\w+)\\.class\\s*,|(dcMotor|servo|crservo)\\s*\\.\\s*get\\()\\s*\"([\\w ]*)$"),
             IMPORTING = Pattern.compile("(^|\\n)\\s*(import|package)\\b[^\\n]*$"), WORD = Pattern.compile("\\w*$"),
             CHAIN = Pattern.compile("((?:\\w+(?:\\([^()]*\\)|\\[[^\\[\\]]*\\])?\\.)+)$"), TARGET = Pattern.compile("(\\w+)\\s*=[^=]*$"),
             NEW_NAME = Pattern.compile("\\b(?:" + TYPE + "|void|class|extends)\\s+$"), CLASS = Pattern.compile("\\bclass\\s+(\\w+)"), EXTENDS = Pattern.compile("\\bextends\\s+(LinearOpMode|OpMode)\\b");
@@ -42,7 +42,7 @@ final class Suggest {
     /** Methods the SDK calls itself, so there is nothing to call. */
     private static final Set<String> CALLED_FOR_YOU = Set.of("runOpMode", "init", "init_loop", "start", "loop", "stop");
     /** Classes that hardwareMap.get() can be asked for. */
-    private static final Set<String> DEVICES = Set.of("DcMotor", "DcMotorEx", "DcMotorSimple", "Servo", "CRServo", "IMU", "DistanceSensor", "ColorSensor", "NormalizedColorSensor", "ColorRangeSensor", "TouchSensor");
+    private static final Set<String> DEVICES = Set.of("DcMotor", "DcMotorEx", "DcMotorSimple", "Servo", "CRServo", "IMU", "DistanceSensor", "ColorSensor", "NormalizedColorSensor", "ColorRangeSensor", "TouchSensor", "WebcamName");
 
     private Suggest() {}
 
@@ -91,7 +91,8 @@ final class Suggest {
             if (depth == 1 && !before.contains("(") && fits(before, statics, secrets)) found.put(m.group(2), new Member(m.group(1), null, "Made in this project.", null, ""));
         }
         for (Matcher m = METHOD.matcher(text); m.find(); ) {
-            if (!CALLED_FOR_YOU.contains(m.group(3)) && !m.group(1).matches(".*\\b(new|return|else)\\b.*") && fits(m.group(1), statics, secrets)) found.put(m.group(3), new Member(m.group(2), m.group(4).strip().replaceAll("\\s+", " "), "A method in this project.", null, ""));
+            String before = text.substring(startOfStatement(text, m.start()), m.start());
+            if (!CALLED_FOR_YOU.contains(m.group(2)) && !before.matches("(?s).*\\b(new|return|else)\\b.*") && fits(before, statics, secrets)) found.put(m.group(2), new Member(m.group(1), m.group(3).strip().replaceAll("\\s+", " "), "A method in this project.", null, ""));
         }
         return found;
     }

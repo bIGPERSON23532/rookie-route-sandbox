@@ -18,7 +18,8 @@ final class Motor {
     final double fastest;
     double power;
     Integer target;
-    boolean brake = true;
+    /** Holds still at zero power. Motors roll freely until a program says otherwise. */
+    boolean brake;
     /** Metres a second for a wheel, ticks a second for anything else. */
     double speed;
     double ticks;
@@ -39,7 +40,7 @@ final class Motor {
         this.tuning = tuning;
         target = null;
     }
-    void off() { setPower(0); brake = true; }
+    void off() { setPower(0); }
 
     /** Call once a step, with the speed now, before powerNow(). */
     void correct(double ticksPerSecond, double seconds) {

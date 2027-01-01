@@ -105,12 +105,52 @@ final class Solid {
         return this;
     }
 
+    /** A ball with few corners, because there can be many of them. */
+    Solid ball(String colour, double radius) {
+        int steps = 11, around = 18;
+        now = colours.computeIfAbsent(colour, c -> new Triangles());
+        int first = now.points.size();
+        for (int i = 0; i <= steps; i++) for (int j = 0; j <= around; j++) {
+            double a = Math.PI * i / steps, b = 2 * Math.PI * j / around;
+            Point3D n = new Point3D(Math.sin(a) * Math.cos(b), Math.cos(a), Math.sin(a) * Math.sin(b));
+            add(n.multiply(radius), n);
+        }
+        grid(first, steps + 1, around + 1);
+        return this;
+    }
+
     /** A flat round dot facing up. */
     Solid dot(String colour, double radius, double x, double y, double z) {
         now = colours.computeIfAbsent(colour, c -> new Triangles());
         int first = now.points.size(), steps = 12;
         for (int i = 0; i < steps; i++) add(new Point3D(x + radius * Math.cos(2 * Math.PI * i / steps), y, z + radius * Math.sin(2 * Math.PI * i / steps)), new Point3D(0, 1, 0));
         for (int i = 1; i < steps - 1; i++) triangle(first, first + i, first + i + 1);
+        return this;
+    }
+
+    /** A flat rectangle facing up. */
+    Solid sheet(String colour, double w, double d, double x, double y, double z) {
+        now = colours.computeIfAbsent(colour, c -> new Triangles());
+        int first = now.points.size();
+        for (int i = 0; i < 4; i++) add(new Point3D(x + (i % 2 == 0 ? -w : w) / 2, y, z + (i < 2 ? -d : d) / 2), new Point3D(0, 1, 0));
+        grid(first, 2, 2);
+        return this;
+    }
+
+    /** A ring that stands on the floor, or a part of one: from this angle around, towards -z. */
+    Solid tube(String colour, double inside, double outside, double bottom, double top, double from, double around) {
+        now = colours.computeIfAbsent(colour, c -> new Triangles());
+        int steps = 24;
+        double[][] outline = {{inside, bottom}, {outside, bottom}, {outside, top}, {inside, top}};
+        Point3D[] facing = {new Point3D(0, -1, 0), new Point3D(1, 0, 0), new Point3D(0, 1, 0), new Point3D(-1, 0, 0)};
+        for (int side = 0; side < 4; side++) {
+            int first = now.points.size();
+            for (int end = 0; end < 2; end++) for (int i = 0; i <= steps; i++) {
+                double a = from + around * i / steps, c = Math.cos(a), s = Math.sin(a), r = outline[(side + end) % 4][0];
+                add(new Point3D(r * c, outline[(side + end) % 4][1], -r * s), new Point3D(facing[side].getX() * c, facing[side].getY(), -facing[side].getX() * s));
+            }
+            grid(first, 2, steps + 1);
+        }
         return this;
     }
 

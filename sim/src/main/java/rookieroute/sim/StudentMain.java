@@ -4,6 +4,7 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.OpModeRunner;
 import com.qualcomm.robotcore.exception.TargetPositionNotSetException;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import ftcsim.CameraWork;
 import ftcsim.NotInSimulatorException;
 import ftcsim.RobotBridge;
 import ftcsim.SimClock;
@@ -14,6 +15,7 @@ import ftcsim.SimDistanceSensor;
 import ftcsim.SimImu;
 import ftcsim.SimServo;
 import ftcsim.SimTouchSensor;
+import ftcsim.SimWebcam;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.DataInputStream;
@@ -30,21 +32,9 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Runs one student program in a process of its own, so nothing it does can freeze or crash the app. */
-public final class StudentMain implements RobotBridge {
+public final class StudentMain extends Host {
     private final DataInputStream in;
     private final DataOutputStream out;
-    private volatile boolean started;
-    private volatile boolean stopRequested;
-    private volatile int time;
-    private final double[] gamepad = new double[GAMEPAD_STATE_LENGTH], gamepad2 = new double[GAMEPAD_STATE_LENGTH];
-    /** The motors in the order their ticks arrive. */
-    private final List<String> motors = new ArrayList<>();
-    private final Map<String, Integer> ticks = new ConcurrentHashMap<>();
-    private final Map<String, Double> speeds = new ConcurrentHashMap<>();
-    private volatile double heading;
-    /** What each added sensor reads, in the order the numbers arrive. */
-    private final Map<String, double[]> readings = new LinkedHashMap<>();
-
     private StudentMain(DataInputStream in, DataOutputStream out) { this.in = in; this.out = out; }
 
     public static void main(String[] args) throws IOException {
@@ -56,74 +46,34 @@ public final class StudentMain implements RobotBridge {
         host.out.flush();
 
         Map<String, byte[]> classes = new HashMap<>();
+        Map<String, String> tuned = new LinkedHashMap<>();
         String opMode;
         HardwareMap map = new HardwareMap();
         try {
             opMode = Wire.readText(host.in);
+            host.laptopCamera = host.in.readBoolean();
             for (int left = host.in.readInt(); left > 0; left--) classes.put(Wire.readText(host.in), Wire.readBytes(host.in));
             for (int left = host.in.readInt(); left > 0; left--) {
                 RobotSetup.Type type = RobotSetup.Type.valueOf(Wire.readText(host.in));
                 String name = Wire.readText(host.in);
-                if (type == RobotSetup.Type.MOTOR) host.motors.add(name);
-                if (type.isAdded()) host.readings.put(name, new double[type.readings()]);
-                map.put(name, switch (type) {
-                    case MOTOR -> new SimDcMotor(name, host);
-                    case SERVO -> new SimServo(name, host);
-                    case SPINNING_SERVO -> new SimCrServo(name, host);
-                    case IMU -> new SimImu(host);
-                    case DISTANCE -> new SimDistanceSensor(name, host);
-                    case COLOR -> new SimColorSensor(name, host);
-                    case TOUCH -> new SimTouchSensor(name, host);
-                });
+                host.plugIn(map, type, name);
             }
+            OpMode.blackboard.putAll(Wire.readValues(host.in));
+            host.readTuning(tuned);
             host.readSensors();
         } catch (IOException appClosed) {
             return;
         }
-        Failure failure = host.run(opMode, classes, map);
+        Failure failure = host.run(opMode, classes, map, tuned);
         synchronized (host) {
             host.out.writeByte(Wire.END);
-            Wire.writeText(host.out, failure.message);
-            Wire.writeText(host.out, failure.file);
-            host.out.writeInt(failure.line);
+            Wire.writeValues(host.out, OpMode.blackboard);
+            Wire.writeText(host.out, failure.message());
+            Wire.writeText(host.out, failure.file());
+            host.out.writeInt(failure.line());
             host.out.flush();
         }
         Runtime.getRuntime().halt(0); // threads the program started don't keep it alive
-    }
-
-    private record Failure(String message, String file, int line) {}
-
-    private Failure run(String name, Map<String, byte[]> classes, HardwareMap map) {
-        ClassLoader loader = new ClassLoader(StudentMain.class.getClassLoader()) {
-            @Override protected Class<?> findClass(String wanted) throws ClassNotFoundException {
-                byte[] bytes = classes.get(wanted);
-                if (bytes == null) throw new ClassNotFoundException(wanted);
-                return defineClass(wanted, bytes, 0, bytes.length);
-            }
-        };
-        try {
-            Class<?> type = loader.loadClass(name);
-            if (!OpMode.class.isAssignableFrom(type)) return new Failure("This class needs to say \"extends LinearOpMode\" to be an OpMode", "", 0);
-            SimClock.use(this); // before the OpMode exists, for timers made in its fields
-            Constructor<?> constructor = type.getDeclaredConstructor();
-            constructor.setAccessible(true);
-            OpModeRunner.run((OpMode) constructor.newInstance(), map, this);
-            return new Failure("", "", 0);
-        } catch (InvocationTargetException e) {
-            return describe(e.getCause(), classes);
-        } catch (Throwable e) {
-            return describe(e, classes);
-        }
-    }
-
-    private static Failure describe(Throwable error, Map<String, byte[]> classes) {
-        String message = error.getMessage();
-        boolean clear = message != null && (error instanceof IllegalArgumentException || error instanceof NotInSimulatorException || error instanceof TargetPositionNotSetException);
-        String text = clear ? message : error.getClass().getSimpleName() + (message == null ? "" : ": " + message);
-        for (StackTraceElement frame : error.getStackTrace()) {
-            if (classes.containsKey(frame.getClassName())) return new Failure(text, frame.getFileName() == null ? "" : frame.getFileName(), frame.getLineNumber());
-        }
-        return new Failure(text, "", 0);
     }
 
     @Override public synchronized void setMotorPower(String name, double power) {
@@ -147,30 +97,47 @@ public final class StudentMain implements RobotBridge {
     @Override public synchronized void motorEncoderReset(String name) {
         send(() -> { out.writeByte(Wire.RESET); Wire.writeText(out, name); });
     }
-    @Override public int getMotorPosition(String name) { return ticks.get(name); }
-    @Override public double getMotorVelocity(String name) { return speeds.get(name); }
-    @Override public double getHeading() { return heading; }
-    @Override public synchronized double getDistance(String name) { return readings.get(name)[0]; }
-    @Override public synchronized boolean isTouched(String name) { return readings.get(name)[0] == 1; }
-    @Override public synchronized void readColor(String name, double[] state) { System.arraycopy(readings.get(name), 0, state, 0, state.length); }
+    @Override public synchronized void showPicture(String name, int time, String marks) {
+        send(() -> { out.writeByte(Wire.PICTURE); Wire.writeText(out, name); out.writeInt(time); Wire.writeText(out, marks); });
+    }
+    @Override public synchronized void showFrame(String camera, int time, int width, byte[] pixels) {
+        send(() -> { out.writeByte(Wire.FRAME); Wire.writeText(out, camera); out.writeInt(time); out.writeInt(width); out.writeInt(pixels.length); out.write(pixels); });
+    }
     @Override public synchronized void setTelemetry(String text) {
         send(() -> { out.writeByte(Wire.TELEMETRY); Wire.writeText(out, text); });
     }
-    @Override public boolean isStarted() { return started; }
-    @Override public boolean isStopRequested() { return stopRequested; }
-    @Override public int getTimeMillis() { return time; }
-    @Override public synchronized void readGamepad1(double[] state) { System.arraycopy(gamepad, 0, state, 0, state.length); }
+    private ClassLoader loader;
+    private void readTuning(Map<String, String> tuned) throws IOException { for (int left = in.readInt(); left > 0; left--) tuned.put(Wire.readText(in), Wire.readText(in)); }
 
-    @Override public synchronized void readGamepad2(double[] state) { System.arraycopy(gamepad2, 0, state, 0, state.length); }
+    /** Tells the window which values can be tuned, and connects what draws on the field. */
+    @Override void loaded(ClassLoader loader, java.util.Collection<String> classes) {
+        this.loader = loader;
+        List<Tuned.Value> values = Tuned.find(loader, classes);
+        synchronized (this) { send(() -> { out.writeByte(Wire.TUNABLE); out.writeInt(values.size()); for (Tuned.Value v : values) for (String text : new String[] {v.name(), v.type(), v.text(), String.join(",", v.options())}) Wire.writeText(out, text); }); }
+        com.pedropathing.SimView.connect((kind, numbers) -> { synchronized (this) { send(() -> { out.writeByte(Wire.PATH); out.writeBoolean(kind.equals("path")); out.writeInt(numbers.length); for (double number : numbers) out.writeDouble(number); }); } });
+        com.acmerobotics.dashboard.SimDashboard.connect(new com.acmerobotics.dashboard.SimDashboard() {
+            @Override protected void lines(String text) { synchronized (StudentMain.this) { send(() -> { out.writeByte(Wire.GRAPH); Wire.writeText(out, text); }); } }
+            @Override protected void drawing(String operations) { synchronized (StudentMain.this) { send(() -> { out.writeByte(Wire.DRAW); Wire.writeText(out, operations); }); } }
+        });
+    }
+    @Override public synchronized void writePinpoint(String name, int register, double value) { send(() -> { out.writeByte(Wire.PINPOINT); Wire.writeText(out, name); out.writeInt(register); out.writeDouble(value); }); }
+    @Override public synchronized void rumble(int gamepad, int[] steps) { send(() -> { out.writeByte(Wire.RUMBLE); out.writeInt(gamepad); out.writeInt(steps.length); for (int step : steps) out.writeInt(step); }); }
 
     private void readSensors() throws IOException {
         for (String motor : motors) ticks.put(motor, in.readInt());
         for (String motor : motors) speeds.put(motor, in.readDouble());
         heading = in.readDouble();
-        for (double[] reading : readings.values()) for (int i = 0; i < reading.length; i++) reading[i] = in.readDouble();
+        turnRate = in.readDouble();
+        for (Map.Entry<String, double[]> each : readings.entrySet()) {
+            int length = in.readInt();
+            if (length == 0) continue; // it reads the same as before
+            double[] reading = new double[length];
+            for (int i = 0; i < length; i++) reading[i] = in.readDouble();
+            each.setValue(reading);
+        }
     }
 
-    @Override public synchronized void pause(int milliseconds) {
+    @Override synchronized void exchange(int milliseconds) {
         send(() -> {
             out.writeByte(Wire.PAUSE);
             out.writeInt(milliseconds);
@@ -181,6 +148,9 @@ public final class StudentMain implements RobotBridge {
             readSensors();
             for (int i = 0; i < gamepad.length; i++) gamepad[i] = in.readDouble();
             for (int i = 0; i < gamepad2.length; i++) gamepad2[i] = in.readDouble();
+            Map<String, String> tuned = new LinkedHashMap<>();
+            readTuning(tuned);
+            for (Map.Entry<String, String> each : tuned.entrySet()) try { Tuned.set(loader, each.getKey(), each.getValue()); } catch (ReflectiveOperationException | IllegalArgumentException stays) { /* as it was */ }
         });
     }
 

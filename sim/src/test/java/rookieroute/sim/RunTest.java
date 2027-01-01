@@ -42,10 +42,48 @@ class RunTest {
         }
 
         StudentProcess.Ending end() throws Exception {
-            tickUntil(ending::isDone);
+            // No more ticks once the code has ended, or an arm would fall for as long as this computer happens to take
+            boolean[] ran = {false};
+            tickUntil(() -> { ran[0] |= session.isCodeRunning(); return ending.isDone() || ran[0] && !session.isCodeRunning(); });
+            ending.get(5, TimeUnit.SECONDS);
             assertTrue(process.process().waitFor(5, TimeUnit.SECONDS), "the process is still running");
             return ending.get();
         }
+    }
+
+    @Test void theBlackboardLastsUntilTheFieldIsReset() throws Exception {
+        RobotSetup setup = RobotSetup.of(RobotSetup.Kind.TANK);
+        World world = new World(setup.kind());
+        Map<String, String> count = Map.of("Test.java", teleOp("blackboard.put(\"runs\", (int) blackboard.getOrDefault(\"runs\", 0) + 1); telemetry.addLine(\"\" + blackboard); telemetry.update();"));
+        for (int i = 1; i <= 2; i++) {
+            Run run = new Run(count, setup, world);
+            assertEquals("", run.end().message());
+            assertEquals("{runs=" + i + "}", run.session.telemetry());
+        }
+        Run fresh = new Run(count, setup, new World(setup.kind()));
+        fresh.end();
+        assertEquals("{runs=1}", fresh.session.telemetry());
+    }
+
+    @Test void theImuTellsHowFastItTurns() throws Exception {
+        Run run = new Run(teleOp("""
+                IMU imu = hardwareMap.get(IMU.class, "imu");
+                DcMotor right = hardwareMap.get(DcMotor.class, "front_right_drive");
+                waitForStart();
+                right.setPower(1);
+                sleep(500);
+                double before = imu.getRobotYawPitchRollAngles().getYaw();
+                float rate = imu.getRobotAngularVelocity(org.firstinspires.ftc.robotcore.external.navigation.AngleUnit.DEGREES).zRotationRate;
+                sleep(50);
+                double real = (imu.getRobotYawPitchRollAngles().getYaw() - before) / 0.05;
+                telemetry.addLine(rate > 5 && Math.abs(rate - real) < 0.2 * rate ? "same" : rate + " " + real);
+                telemetry.update();
+                requestOpModeStop();
+                while (opModeIsActive()) { }
+                """), RobotSetup.of(RobotSetup.Kind.ARM));
+        run.session.start();
+        assertEquals("", run.end().message());
+        assertEquals("same", run.session.telemetry());
     }
 
     private static String teleOp(String body) {
@@ -291,10 +329,12 @@ class RunTest {
             Run run = new Run(only("LaunchFour.java", StarterCode.LAUNCHER.files().get("LaunchFour.java")), LAUNCHER, new World(LAUNCHER.kind()));
             run.session.start();
             assertEquals("", run.end().message());
+            // It still rolls when the program ends. How far it got by now depends on the computer, but not where it comes to rest.
+            for (int tick = 0; tick < 500; tick++) run.session.tick(20);
             FieldState field = run.session.field();
             assertEquals(4, field.goal().inside());
             assertTrue(field.robot().x() < World.LAUNCH_START.x() - 0.3, "it drove away");
-            if (first != null) assertEquals(first.robot().x(), field.robot().x(), 0.01);
+            if (first != null) assertEquals(first.robot().x(), field.robot().x(), 0.0001);
             first = field;
         }
     }
@@ -310,6 +350,32 @@ class RunTest {
     @Test void theLauncherExampleRuns() throws Exception {
         World world = new World(LAUNCHER.kind());
         playAndScoreFive(new Run(only("LauncherRobot.java", StarterCode.LAUNCHER.files().get("LauncherRobot.java")), LAUNCHER, world), world);
+    }
+
+    @Test void theLiftExampleReachesAFlower() throws Exception {
+        RobotSetup forager = RobotSetup.of(RobotSetup.Kind.FORAGER);
+        World world = new World(forager.kind());
+        Run run = new Run(only("LauncherAndLift.java", StarterCode.FORAGER.files().get("LauncherAndLift.java")), forager, world);
+        run.session.start();
+        run.process.setGamepads(new double[] {0, 0, 0, 0, 0, 0, 1 << 4}, new double[7]);
+        run.tickUntil(() -> world.ticks(World.ARM) > 2700);
+        run.process.setGamepads(new double[] {0, 0, 0, 0, 0, 0, 1 << 5}, new double[7]);
+        run.tickUntil(() -> world.ticks(World.ARM) < 60);
+    }
+
+    @Test void pedroFollowsItsCurve() throws Exception {
+        RobotSetup setup = StarterCode.PEDRO.setup();
+        World world = new World(setup, Setting.of(setup.kind()).at(RobotState.at(World.FIELD_SIZE / 2, World.FIELD_SIZE / 2 - 48 * 0.0254, Math.PI / 2)), Variation.NONE);
+        Run run = new Run(StarterCode.PEDRO.files(), setup, world);
+        run.session.start();
+        run.tickUntil(run.session::isCodeRunning);
+        double[] most = {0};
+        run.tickUntil(() -> { most[0] = Math.max(most[0], run.session.field().robot().x()); return run.session.time() > 9000; });
+        RobotState at = run.session.field().robot();
+        String told = at + " " + run.session.telemetry() + " " + run.session.isCodeRunning() + (run.ending.isDone() ? run.ending.get() : "");
+        assertEquals(World.FIELD_SIZE / 2 + 38 * 0.0254, most[0], 0.06, told);
+        assertEquals(0, Math.hypot(at.x() - World.FIELD_SIZE / 2, at.y() - World.FIELD_SIZE / 2 - 48 * 0.0254), 0.04, at + told);
+        assertEquals(Math.PI / 2, at.heading(), Math.toRadians(3), told);
     }
 
     private static void playAndScoreFive(Run run, World world) throws Exception {
@@ -335,7 +401,7 @@ class RunTest {
         Compiler compiler = new Compiler();
         String variable = compiler.compile(Map.of("A.java", "class A { double a = sped; }")).problems().get(0).message();
         assertEquals("cannot find symbol: variable sped", variable);
-        String sensor = compiler.compile(Map.of("A.java", "import com.qualcomm.robotcore.hardware.VoltageSensor;\nclass A { }")).problems().get(0).message();
-        assertEquals("cannot find symbol: class VoltageSensor. It is misspelled, or not in the simulator", sensor);
+        String sensor = compiler.compile(Map.of("A.java", "import com.qualcomm.robotcore.hardware.AnalogOutput;\nclass A { }")).problems().get(0).message();
+        assertEquals("cannot find symbol: class AnalogOutput. It is misspelled, or not in the simulator", sensor);
     }
 }

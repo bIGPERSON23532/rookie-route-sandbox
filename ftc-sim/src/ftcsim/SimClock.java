@@ -35,7 +35,7 @@ public final class SimClock {
      * loop that only watches a timer or an encoder would never end. On a real robot every loop takes a
      * little time, so a run of reads counts as a short wait.
      */
-    static void read(RobotBridge host) {
+    public static void read(RobotBridge host) {
         if (++readsWithoutWaiting > READS_PER_LOOP) {
             host.pause(0);
             readsWithoutWaiting = 0;

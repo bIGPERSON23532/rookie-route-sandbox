@@ -85,7 +85,7 @@ final class HomeView extends ScrollPane {
         search.setPromptText("Search");
         search.setAccessibleText("Search projects");
         search.textProperty().addListener((o, was, is) -> draw());
-        HBox top = new HBox(12, Ui.label("Projects", "home-title"), Ui.gap(), search, Ui.button("New project", this::askNew, "primary"));
+        HBox top = new HBox(12, Ui.label("Projects", "home-title"), Ui.gap(), search, Ui.button("Open a zip", this::askZip, "glass"), Ui.button("New project", this::askNew, "primary"));
         top.setAlignment(Pos.CENTER_LEFT);
         Ui.show(problem, false);
         content.getChildren().addAll(top, problem, nothing, grid);
@@ -94,6 +94,8 @@ final class HomeView extends ScrollPane {
         setContent(content);
         setFitToWidth(true);
         setHbarPolicy(ScrollBarPolicy.NEVER);
+        setOnDragOver(e -> { if (e.getDragboard().hasFiles()) e.acceptTransferModes(javafx.scene.input.TransferMode.COPY); e.consume(); });
+        setOnDragDropped(e -> { if (e.getDragboard().hasFiles()) openZip(e.getDragboard().getFiles().get(0).toPath()); e.setDropCompleted(true); e.consume(); });
     }
 
     private static int columns(double width) { return Math.max(1, (int) ((width + GAP) / (CARD + GAP))); }
@@ -155,7 +157,7 @@ final class HomeView extends ScrollPane {
         frame.minHeightProperty().bind(card.heightProperty().subtract(TEXT_HEIGHT));
         frame.maxHeightProperty().bind(card.heightProperty().subtract(TEXT_HEIGHT));
 
-        ContextMenu menu = new ContextMenu(item("Rename", () -> askRename(project)), item("Make a copy", () -> copy(project)), item("Show in folder", () -> showFolder(project)), item("Delete", () -> askDelete(project)));
+        ContextMenu menu = new ContextMenu(item("Rename", () -> askRename(project)), item("Make a copy", () -> copy(project)), item("Save as a zip", () -> saveZip(project)), item("Show in folder", () -> showFolder(project)), item("Delete", () -> askDelete(project)));
         Button more = Ui.button(null, null, "more");
         more.setGraphic(Ui.icon(Ui.MORE, "more-icon", 1));
         more.setAccessibleText("More for " + project.name());
@@ -182,17 +184,17 @@ final class HomeView extends ScrollPane {
 
     private void setPicture(ImageView view, Project project) {
         RobotSetup setup = project.setup();
-        String key = look + " " + setup.kind() + setup.saved() + " " + project.field() + " " + Arrays.hashCode(project.trail());
+        String key = look + " " + project.place() + setup.build() + setup.kind() + setup.saved() + " " + project.field() + " " + Arrays.hashCode(project.trail());
         Image ready = pictures.get(key);
         if (ready != null) { view.setImage(ready); return; }
         toDraw.add(() -> {
-            view.setImage(pictures.computeIfAbsent(key, k -> studio(setup).picture(project.field(), project.trail(), PICTURE_WIDTH, PICTURE_WIDTH * SHAPE, 1.5)));
+            view.setImage(pictures.computeIfAbsent(key, k -> studio(setup, project.place().field()).picture(project.field(), project.trail(), PICTURE_WIDTH, PICTURE_WIDTH * SHAPE, 1.5)));
         });
     }
 
-    private FieldView studio(RobotSetup setup) {
-        if (studio == null) { studio = new FieldView(look, new RobotModel(look, setup)); new Scene(new Group(studio)); } // 3D is only drawn inside a scene
-        else studio.setLook(look, new RobotModel(look, setup));
+    private FieldView studio(RobotSetup setup, rookieroute.sim.Field on) {
+        if (studio == null) { studio = new FieldView(look, new RobotModel(look, setup)); Group alone = new Group(studio); alone.setAutoSizeChildren(false); new Scene(alone); } // 3D is only drawn inside a scene
+        studio.setLook(look, new RobotModel(look, setup), on);
         return studio;
     }
 
@@ -219,15 +221,17 @@ final class HomeView extends ScrollPane {
 
     private void askNew() {
         ToggleGroup starts = new ToggleGroup();
-        HBox choices = new HBox(10);
+        javafx.scene.layout.FlowPane choices = new javafx.scene.layout.FlowPane(10, 10);
+        choices.setPrefWrapLength(640);
         for (StarterCode.Start start : StarterCode.ALL) choices.getChildren().add(Ui.choice(starts, robotPicture(start.robot()), start.title(), start.about(), start));
         Popup.askName(root, "New project", "Project name", freeName(), "Create", name -> projects.problemWith(name, null), name -> open.accept(projects.create(name, (StarterCode.Start) starts.getSelectedToggle().getUserData())),
                 Ui.label("Start with", "heading"), choices);
     }
 
     private Node robotPicture(RobotSetup.Kind kind) {
-        ImageView view = new ImageView(pictures.computeIfAbsent(look + " " + kind, k -> studio(RobotSetup.of(kind)).picture(World.start(kind), new int[0], ROBOT_WIDTH, ROBOT_WIDTH * 0.7, 2, 1.45)));
+        ImageView view = new ImageView(pictures.computeIfAbsent(look + " " + kind, k -> studio(RobotSetup.of(kind), rookieroute.sim.Field.first(kind)).picture(World.start(kind), new int[0], ROBOT_WIDTH, ROBOT_WIDTH * 0.7, 2, 1.45)));
         view.setFitWidth(ROBOT_WIDTH);
+        view.setFitHeight(ROBOT_WIDTH * 0.7);
         view.setPreserveRatio(true);
         return view;
     }
@@ -244,6 +248,31 @@ final class HomeView extends ScrollPane {
 
     private void copy(Project project) {
         try { projects.copy(project); refresh(); } catch (IOException e) { fail("The copy could not be made.", e); }
+    }
+
+    private static javafx.stage.FileChooser zips(String title) { var chooser = new javafx.stage.FileChooser(); chooser.setTitle(title); chooser.getExtensionFilters().setAll(new javafx.stage.FileChooser.ExtensionFilter("Zip", "*.zip")); return chooser; }
+    private void askZip() { java.io.File zip = zips("Open a project from a zip").showOpenDialog(getScene().getWindow()); if (zip != null) openZip(zip.toPath()); }
+    /** From the website, from this app, or a team's own code. It asks before it runs, like any project from somebody else. */
+    void openZip(java.nio.file.Path zip) {
+        try {
+            Exchange.Found found = Exchange.open(zip);
+            String base = found.name().replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", " ").strip(), name;
+            if (base.length() > 34) base = base.substring(0, 34).strip();
+            if (base.isEmpty() || base.startsWith(".") || base.endsWith(".")) base = "From a zip";
+            name = base;
+            for (int i = 2; projects.problemWith(name, null) != null; i++) { if (i > 500) throw new IOException("Its name can't be used"); name = base + " " + i; }
+            projects.create(name, found.setup(), found.place(), found.files().keySet().iterator().next(), found.files());
+            search.clear();
+            refresh();
+            if (!found.skipped().isEmpty()) say("\"" + name + "\" is here. Left out: " + String.join(", ", found.skipped().subList(0, Math.min(6, found.skipped().size()))) + (found.skipped().size() > 6 ? " and " + (found.skipped().size() - 6) + " more" : "") + ".");
+        } catch (IOException e) { fail("The zip could not be opened.", e); }
+    }
+    private void saveZip(Project project) {
+        var chooser = zips("Save as a zip");
+        chooser.setInitialFileName(project.name() + ".zip");
+        java.io.File to = chooser.showSaveDialog(getScene().getWindow());
+        if (to == null) return;
+        try { Exchange.save(to.toPath(), project.name(), project.setup(), project.place(), projects.files(project)); say(null); } catch (IOException e) { fail("The zip could not be saved.", e); }
     }
 
     private void showFolder(Project project) {

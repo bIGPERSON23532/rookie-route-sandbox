@@ -23,6 +23,8 @@ public enum AngleUnit {
     public double toRadians(double inOurUnits) { return RADIANS.fromUnit(this, inOurUnits); }
     public float toRadians(float inOurUnits) { return RADIANS.fromUnit(this, inOurUnits); }
 
+    public UnnormalizedAngleUnit getUnnormalized() { return this == DEGREES ? UnnormalizedAngleUnit.DEGREES : UnnormalizedAngleUnit.RADIANS; }
+
     public double normalize(double mine) { return this == DEGREES ? normalizeDegrees(mine) : normalizeRadians(mine); }
     public float normalize(float mine) { return (float) normalize((double) mine); }
 

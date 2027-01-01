@@ -88,6 +88,9 @@ final class SettingsPanel {
         all.add(check("Camera glides", "Turn this off if moving views make you dizzy", settings.glides(), settings::setGlides));
         all.add(check("Red trail behind the robot", null, settings.showsTrail(), settings::setShowsTrail));
 
+        all.add(heading("Camera"));
+        all.add(check("Use this computer's camera", "Your program sees it in place of the field. Nothing is saved or sent", settings.laptopCamera(), settings::setLaptopCamera));
+
         all.add(heading("Gamepad"));
         all.add(row("Dead zone", "Raise it if the robot creeps by itself", slider("Dead zone", 0, Settings.LARGEST_DEAD_ZONE, settings.deadZone(), n -> n + "%", settings::setDeadZone, () -> {})));
 

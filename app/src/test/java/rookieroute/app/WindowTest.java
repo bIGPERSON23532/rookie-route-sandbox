@@ -23,6 +23,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import rookieroute.sim.CameraView;
 import rookieroute.sim.StarterCode;
 import rookieroute.sim.RobotSetup;
 import rookieroute.sim.World;
@@ -41,6 +42,7 @@ class WindowTest {
         projects.create("Arm", StarterCode.ARM);
         projects.create("Names", StarterCode.ARM);
         projects.create("Sensors", StarterCode.ARM);
+        projects.create("Camera", StarterCode.ARM);
         projects.create("Older", StarterCode.ARM);
         on(() -> { stage = new Stage(); window = new SandboxWindow(projects); window.show(stage); return null; });
     }
@@ -68,7 +70,7 @@ class WindowTest {
         assertTrue(on(() -> window.driver.power(window.driver.setup().find("left_drive"))) > 0.9);
         press("Stop");
         until("stopped", () -> window.driver.state() == Driver.State.STOPPED);
-        Thread.sleep(800); // it rolls on a little
+        Thread.sleep(3500); // motors that were not told to brake let it roll on
         double y = on(() -> window.driver.field().robot().y());
         Thread.sleep(300);
         assertEquals(y, on(() -> window.driver.field().robot().y()), 0.002, "moved after STOP");
@@ -302,6 +304,39 @@ class WindowTest {
         for (String name : new String[] {"sensor_distance", "sensor_touch", "sensor_color"}) pick("More for " + name, "Remove");
         assertFalse(on(() -> hasLabel("sensor_distance") || hasLabel("sensor_color")));
         assertFalse(Files.readString(saved).contains("sensor."));
+    }
+
+    @Test void aCameraFindsTagsAndTheExampleUsesIt() throws Exception {
+        openArm("Camera");
+        press("New file");
+        assertFalse(on(() -> hasLabel("Drive to a tag")), "no camera, no example");
+        press("Cancel");
+        press("Add a sensor");
+        on(() -> { choose("Camera"); return null; });
+        press("Add sensor");
+        assertTrue(Files.readString(folder.resolve("projects/Camera/project.properties")).contains("CAMERA FRONT"));
+        press("New file");
+        on(() -> { choose("Drive to a tag"); return null; });
+        press("Create");
+        assertTrue(on(() -> button("DriveToTag.java") != null), "the example names itself");
+        press("Send to robot");
+        until("the tag is in the list", () -> hasLabel("Webcam 1") && hasLabel("tag 585 in view"));
+        press("TeleOp");
+        press("Drive To Tag");
+        press("INIT");
+        press("Start");
+        until("the code sees the tag", () -> window.driver.telemetry().contains("Tag : 585"));
+        until("the picture is on the field, with the tag marked", () -> window.camera.shown() != null && isMarked("tag 585"));
+        press("Hide");
+        CameraView hidden = on(() -> window.camera.shown());
+        until("more pictures were taken", () -> window.driver.view() != hidden);
+        assertTrue(on(() -> window.camera.shown() == hidden && !isMarked("tag 585")), "hidden, it draws nothing");
+        press("Show camera");
+        until("it is back", () -> window.camera.shown() != hidden && isMarked("tag 585"));
+        on(() -> { window.driver.stop(); return null; });
+        until("stopped", () -> window.driver.state() == Driver.State.STOPPED);
+        until("the picture is gone", () -> window.camera.shown() == null && hasLabel("Off. The picture is here while your code uses the camera."));
+        press("Projects");
     }
 
     @Test void anOlderVersionComesBack() throws Exception {
@@ -663,7 +698,7 @@ class WindowTest {
 
     @Test void longMistakesAndLongListsCanBeRead() throws Exception {
         on(() -> { window.files.editor().setText(CODE.replace("double turn = ", "int turn = ")); return null; });
-        until("the whole message is shown", () -> { Button b = button("TankDrive.java, line"); if (b == null) b = button("Line "); return b != null && b.getText().contains("lossy conversion") && b.getHeight() > 30 && b.getWidth() < 330; });
+        until("the whole message is shown", () -> { Button b = button("TankDrive.java, line"); if (b == null) b = button("Line "); return b != null && b.getText().contains("lossy conversion") && b.getHeight() > 20 && b.lookupAll(".text").stream().anyMatch(n -> n instanceof javafx.scene.text.Text t && t.getText().equals(((Button) n.getParent()).getText())); });
         String second = CODE.replace("Tank Drive", "Second").replace("class TankDrive", "class Second");
         on(() -> { window.files.editor().setText(CODE + second.substring(second.indexOf("@TeleOp")).replace("public class", "class")); return null; });
         press("Send to robot");
@@ -760,6 +795,7 @@ class WindowTest {
         for (Node n : window.root.lookupAll(".button")) if (n instanceof Button b && ((b.getText() != null && b.getText().startsWith(name)) || name.equals(b.getAccessibleText()))) return b;
         return null;
     }
+    private static boolean isMarked(String text) { return window.root.lookupAll(".mark-label").stream().anyMatch(n -> ((Label) n).getText().equals(text)); }
     private static boolean hasLabel(String text) {
         for (Node n : window.root.lookupAll(".label")) if (n instanceof Label l && l.getText() != null && l.getText().contains(text)) return true;
         return false;

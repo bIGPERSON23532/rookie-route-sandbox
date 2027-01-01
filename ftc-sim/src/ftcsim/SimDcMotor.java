@@ -18,7 +18,7 @@ public class SimDcMotor implements DcMotorEx {
     private final RobotBridge bridge;
     private Direction direction = Direction.FORWARD;
     private RunMode mode = RunMode.RUN_WITHOUT_ENCODER;
-    private ZeroPowerBehavior zeroPower = ZeroPowerBehavior.BRAKE;
+    private ZeroPowerBehavior zeroPower = ZeroPowerBehavior.FLOAT; // what the SDK sets when a hub starts up
     /** What the motor itself was told, before direction. */
     private double power = 0;
     /** Null until setTargetPosition() is called. Counted the motor's way, from the last reset. */
@@ -58,6 +58,7 @@ public class SimDcMotor implements DcMotorEx {
         if (mode == RunMode.RUN_TO_POSITION && target == null) throw new TargetPositionNotSetException();
         this.mode = mode;
         velocity = null;
+        bridge.setMotorRegulated(name, mode == RunMode.RUN_USING_ENCODER);
         if (mode == RunMode.STOP_AND_RESET_ENCODER) {
             bridge.setMotorPower(name, 0);
             zero = bridge.getMotorPosition(name);
@@ -89,11 +90,11 @@ public class SimDcMotor implements DcMotorEx {
         return adjust(position());
     }
 
-    /** True until the motor is at its target. */
+    /** True in RUN_TO_POSITION until the motor is at its target. Always false in the other modes, as on a REV hub. */
     @Override
     public boolean isBusy() {
         SimClock.read(bridge);
-        return target != null && Math.abs(target - position()) > tolerance;
+        return mode == RunMode.RUN_TO_POSITION && Math.abs(target - position()) > tolerance;
     }
 
     /** As on a hub, a motor that isn't in a mode that uses the encoder is switched to one. */

@@ -2,6 +2,7 @@ package ftcsim;
 
 import java.text.DecimalFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import org.firstinspires.ftc.robotcore.external.Func;
@@ -15,6 +16,8 @@ public class SimTelemetry implements Telemetry {
     private final RobotBridge bridge;
     private final DecimalFormat decimals = new DecimalFormat("0.####");
     private final List<Object> rows = new ArrayList<Object>();
+    private final List<Runnable> actions = new ArrayList<Runnable>();
+    private final SimLog log = new SimLog();
     private boolean autoClear = true;
     private boolean clearOnAdd = false;
     private int msTransmissionInterval = 250;
@@ -26,9 +29,14 @@ public class SimTelemetry implements Telemetry {
     @Override
     public boolean update() {
         StringBuilder text = new StringBuilder();
+        for (Runnable action : new ArrayList<Runnable>(actions)) action.run();
         for (Object row : rows) {
             if (text.length() > 0) text.append('\n');
             text.append(row);
+        }
+        for (String line : log.shown()) {
+            if (text.length() > 0) text.append('\n');
+            text.append(line);
         }
         bridge.setTelemetry(text.toString());
         clearOnAdd = autoClear;
@@ -138,15 +146,39 @@ public class SimTelemetry implements Telemetry {
         decimals.setMaximumFractionDigits(max);
     }
 
-    @Override public Object addAction(Runnable action) { throw missing("addAction()"); }
-    @Override public boolean removeAction(Object token) { throw missing("removeAction()"); }
+    @Override public Object addAction(Runnable action) { actions.add(action); return action; }
+    @Override public boolean removeAction(Object token) { return actions.remove(token); }
     @Override public void speak(String text) { throw missing("speak()"); }
     @Override public void speak(String text, String language, String country) { throw missing("speak()"); }
-    @Override public void setDisplayFormat(DisplayFormat format) { throw missing("setDisplayFormat()"); }
-    @Override public Log log() { throw missing("log()"); }
+    /** Only HTML would look different here. */
+    @Override public void setDisplayFormat(DisplayFormat format) { if (format == DisplayFormat.HTML) throw missing("setDisplayFormat(HTML)"); }
+    @Override public Log log() { return log; }
 
     private static NotInSimulatorException missing(String method) {
         return new NotInSimulatorException("telemetry." + method);
+    }
+
+    /** Lines that stay below the others. A new one pushes out the oldest once there are too many. */
+    private static final class SimLog implements Log {
+        private final List<String> entries = new ArrayList<String>();
+        private int capacity = 9;
+        private DisplayOrder order = DisplayOrder.OLDEST_FIRST;
+
+        List<String> shown() {
+            List<String> all = new ArrayList<String>(entries);
+            if (order == DisplayOrder.NEWEST_FIRST) Collections.reverse(all);
+            return all;
+        }
+
+        private void prune() { while (entries.size() > capacity) entries.remove(0); }
+
+        @Override public int getCapacity() { return capacity; }
+        @Override public void setCapacity(int capacity) { this.capacity = capacity; prune(); }
+        @Override public DisplayOrder getDisplayOrder() { return order; }
+        @Override public void setDisplayOrder(DisplayOrder displayOrder) { order = displayOrder; }
+        @Override public void add(String entry) { entries.add(entry); prune(); }
+        @Override public void add(String format, Object... args) { add(String.format(format, args)); }
+        @Override public void clear() { entries.clear(); }
     }
 
     private final class SimLine implements Line {

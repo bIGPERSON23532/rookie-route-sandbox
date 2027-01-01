@@ -16,7 +16,6 @@ import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.StackPane;
 import org.fxmisc.flowless.VirtualizedScrollPane;
 import org.fxmisc.richtext.CodeArea;
-import org.fxmisc.richtext.LineNumberFactory;
 import org.fxmisc.richtext.model.TwoDimensional.Bias;
 import org.fxmisc.richtext.model.StyleSpan;
 import org.fxmisc.richtext.model.StyleSpans;
@@ -32,7 +31,11 @@ final class Editor extends StackPane {
     private static final Pattern INDENT = Pattern.compile("^[ \\t]*");
 
     /** Finds what could come next. Asked means Ctrl+Space was pressed. */
-    interface Helper { Suggest.Found suggest(String code, int at, boolean asked); }
+    interface Helper {
+        Suggest.Found suggest(String code, int at, boolean asked);
+        /** Asks Java itself what can follow the dot before this word, and calls back later. */
+        default void deeper(int from, int at, java.util.function.Consumer<Suggest.Found> then) {}
+    }
     /** A place left to fill in after taking a suggestion. The length is of text that is there to be replaced. */
     private record Stop(int at, int length) {}
 
@@ -49,25 +52,36 @@ final class Editor extends StackPane {
     private Runnable foundChanged = () -> {};
     private List<Stop> stops = List.of();
     private List<Compiler.Problem> problems = List.of();
+    /** Lines to stop at while debugging, counted from 1, with a condition or an empty text. */
+    private final java.util.TreeMap<Integer, String> breakpoints = new java.util.TreeMap<>();
+    private Runnable breakpointsChanged = () -> {};
+    /** The line a stopped program is at, or 0. */
+    private int stoppedAt;
+    private java.util.function.IntConsumer clicked = at -> {};
 
     Editor(String text, Runnable changed, Helper helper) {
         this.helper = helper;
         getStyleClass().add("editor");
-        area.setParagraphGraphicFactory(LineNumberFactory.get(area));
         area.replaceText(text);
+        area.setParagraphGraphicFactory(this::margin);
         area.getUndoManager().forgetHistory();
         area.moveTo(0);
         area.showParagraphAtTop(0); // filling it in scrolled to the end
         colour();
         area.plainTextChanges().subscribe(change -> {
             int end = change.getPosition() + change.getRemoved().length(), moved = change.getNetLength();
+            moveBreakpoints(change.getPosition(), change.getRemoved(), change.getInserted());
             stops = stops.stream().filter(s -> s.at > change.getPosition() && s.at >= end).map(s -> new Stop(s.at + moved, s.length)).toList();
         });
         area.plainTextChanges().subscribe(change -> { problems = List.of(); Platform.runLater(this::colour); });
         area.multiPlainChanges().successionEnds(Duration.ofMillis(500)).subscribe(change -> changed.run());
         area.addEventFilter(KeyEvent.KEY_PRESSED, this::pressed);
         area.addEventFilter(KeyEvent.KEY_TYPED, this::typed);
-        area.addEventFilter(MouseEvent.MOUSE_PRESSED, e -> { closeSuggestions(); stops = List.of(); });
+        area.addEventFilter(MouseEvent.MOUSE_PRESSED, e -> {
+            closeSuggestions();
+            stops = List.of();
+            if (e.isControlDown() && e.getButton() == javafx.scene.input.MouseButton.PRIMARY) { int at = area.hit(e.getX(), e.getY()).getInsertionIndex(); area.moveTo(at); clicked.accept(at); e.consume(); }
+        });
         area.addEventFilter(ScrollEvent.SCROLL, e -> closeSuggestions());
         area.focusedProperty().addListener((o, was, is) -> { if (!is) closeSuggestions(); });
         getChildren().addAll(new VirtualizedScrollPane<>(area), list);
@@ -79,6 +93,66 @@ final class Editor extends StackPane {
         area.setWrapText(next.wraps());
         if (!next.suggests()) closeSuggestions();
     }
+
+    /* ---- Line numbers and breakpoints ---- */
+
+    private javafx.scene.Node margin(int paragraph) {
+        int line = paragraph + 1;
+        javafx.scene.shape.Circle dot = new javafx.scene.shape.Circle(6);
+        dot.getStyleClass().add(breakpoints.containsKey(line) ? breakpoints.get(line).isEmpty() ? "breakpoint" : "breakpoint-if" : "no-breakpoint");
+        StackPane left = new StackPane(dot);
+        left.getStyleClass().add("margin-left");
+        if (line == stoppedAt) left.getChildren().add(Ui.icon(Ui.ARROW, "stopped-arrow", 0.62));
+        javafx.scene.control.Label number = new javafx.scene.control.Label(String.valueOf(line));
+        number.getStyleClass().add("lineno");
+        number.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        number.setPrefWidth(12 + 9 * String.valueOf(Math.max(99, area.getParagraphs().size())).length());
+        number.setAlignment(javafx.geometry.Pos.CENTER_RIGHT);
+        javafx.scene.layout.HBox margin = new javafx.scene.layout.HBox(left, number);
+        margin.getStyleClass().add("margin");
+        margin.setOnMousePressed(e -> { if (e.getButton() == javafx.scene.input.MouseButton.PRIMARY) toggleBreakpoint(line); e.consume(); });
+        margin.setOnContextMenuRequested(e -> { askCondition.accept(line); e.consume(); });
+        return margin;
+    }
+    private java.util.function.IntConsumer askCondition = line -> {};
+    /** Runs when breakpoints change, when one's condition is asked for, and when a name is clicked with Ctrl. */
+    void listen(Runnable breakpoints, java.util.function.IntConsumer condition, java.util.function.IntConsumer click) { breakpointsChanged = breakpoints; askCondition = condition; clicked = click; }
+
+    java.util.Map<Integer, String> breakpoints() { return breakpoints; }
+    void toggleBreakpoint(int line) { setBreakpoint(line, breakpoints.containsKey(line) ? null : ""); }
+    /** Null takes it away. */
+    void setBreakpoint(int line, String condition) {
+        if (line < 1 || line > area.getParagraphs().size()) return;
+        if (condition == null) breakpoints.remove(line); else breakpoints.put(line, condition);
+        area.recreateParagraphGraphic(line - 1);
+        breakpointsChanged.run();
+    }
+    /** Lines below a change keep their breakpoints. */
+    private void moveBreakpoints(int position, String removed, String inserted) {
+        int gone = (int) removed.chars().filter(c -> c == '\n').count(), come = (int) inserted.chars().filter(c -> c == '\n').count();
+        if (breakpoints.isEmpty() || gone == 0 && come == 0) return;
+        var at = area.offsetToPosition(Math.min(position, area.getLength()), Bias.Forward);
+        int line = at.getMajor() + 1 + (at.getMinor() == 0 && gone == 0 ? -1 : 0); // a line that is pushed down takes its breakpoint along
+        java.util.TreeMap<Integer, String> next = new java.util.TreeMap<>();
+        breakpoints.forEach((l, condition) -> next.put(l <= line ? l : Math.max(line, l + come - gone), condition));
+        if (next.equals(breakpoints)) return;
+        breakpoints.clear();
+        breakpoints.putAll(next);
+        Platform.runLater(() -> { for (int i = 0; i < area.getParagraphs().size(); i++) area.recreateParagraphGraphic(i); breakpointsChanged.run(); });
+    }
+    /** Marks the line a stopped program is at. 0 for none. */
+    void setStoppedAt(int line) {
+        int was = stoppedAt;
+        stoppedAt = line;
+        for (int each : new int[] {was, line}) if (each > 0 && each <= area.getParagraphs().size()) { area.setParagraphStyle(each - 1, each == stoppedAt ? List.of("stopped-line") : List.of()); area.recreateParagraphGraphic(each - 1); }
+        if (line > 0 && line <= area.getParagraphs().size()) { area.moveTo(line - 1, 0); area.showParagraphAtCenter(line - 1); }
+    }
+    int caret() { return area.getCaretPosition(); }
+    /** Selects this text and scrolls to it. */
+    void select(int from, int length) { area.selectRange(Math.min(from, area.getLength()), Math.min(from + length, area.getLength())); area.showParagraphAtCenter(area.getCurrentParagraph()); area.requestFocus(); }
+    /** Where the caret is in here, for a menu beside it. */
+    Bounds caretOnScreen() { return area.getCaretBounds().orElse(null); }
+    boolean isFocusedHere() { return area.isFocused(); }
 
     /* ---- Finding ---- */
 
@@ -285,7 +359,18 @@ final class Editor extends StackPane {
         if (!asked && !options.suggests()) return;
         int at = area.getCaretPosition();
         Suggest.Found found = area.getSelection().getLength() > 0 ? null : helper.suggest(area.getText(), at, asked);
-        if (found == null) { list.close(); return; }
+        if (found == null) {
+            list.close();
+            int from = at;
+            String now = area.getText();
+            while (from > 0 && Character.isJavaIdentifierPart(now.charAt(from - 1))) from--;
+            if (from > 0 && now.charAt(from - 1) == '.' && area.getSelection().getLength() == 0) helper.deeper(from, at, later -> { if (later != null && area.getCaretPosition() == at && area.getText().equals(now) && area.isFocused()) show(later, at); });
+            return;
+        }
+        show(found, at);
+    }
+
+    private void show(Suggest.Found found, int at) {
         wordStart = found.from();
         list.open(found.options());
         // Under the start of the word, or above it where there is no room below.

@@ -37,6 +37,9 @@ final class Controllers {
     }
 
     private final Held[] held = new Held[2];
+    /** Steps a program sent, as RobotBridge.rumble() has them, until the thread that owns the gamepads takes them. */
+    private final int[][] asked = new int[2][];
+    void rumble(int player, int[] steps) { synchronized (asked) { asked[player - 1] = steps; } }
     private volatile boolean closed;
 
     /** Starts looking for gamepads. If this computer can't, the keyboard still works. */
@@ -58,7 +61,22 @@ final class Controllers {
         }
         Players players = new Players();
         ControllerState[] states = new ControllerState[MOST];
+        int[][] steps = new int[2][];
+        int[] step = new int[2];
+        long[] until = new long[2];
         while (!closed) {
+            for (int p = 0; p < 2; p++) {
+                synchronized (asked) { if (asked[p] != null) { steps[p] = asked[p]; step[p] = 0; until[p] = 0; asked[p] = null; } }
+                long now = System.nanoTime() / 1_000_000;
+                if (steps[p] == null || now < until[p]) continue;
+                boolean over = step[p] + 2 >= steps[p].length;
+                int large = over ? 0 : steps[p][step[p]], small = over ? 0 : steps[p][step[p] + 1], length = over ? 0 : steps[p][step[p] + 2] < 0 ? 10 * 60_000 : steps[p][step[p] + 2];
+                int pad = players.holder(p + 1);
+                try { if (pad >= 0) manager.getControllerIndex(pad).doVibration(large / 255f, small / 255f, length); } catch (com.studiohartman.jamepad.ControllerUnpluggedException gone) { /* nobody feels it */ }
+                until[p] = now + length;
+                step[p] += 3;
+                if (over) steps[p] = null;
+            }
             for (int i = 0; i < MOST; i++) {
                 ControllerState s = states[i] = manager.getState(i);
                 players.update(i, s.isConnected, s.start, s.a, s.b);

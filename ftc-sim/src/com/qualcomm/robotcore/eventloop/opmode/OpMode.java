@@ -5,9 +5,13 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.SimGamepad;
 import ftcsim.RobotBridge;
 import ftcsim.SimClock;
+import java.util.HashMap;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 
 public abstract class OpMode {
+    /** Keeps values from one OpMode to the next, until the robot restarts. */
+    public static final HashMap<String, Object> blackboard = new HashMap<String, Object>();
+
     public volatile Gamepad gamepad1 = null;
     public volatile Gamepad gamepad2 = null;
     public Telemetry telemetry = null;
@@ -16,6 +20,7 @@ public abstract class OpMode {
 
     // Set by OpModeRunner before the OpMode runs.
     RobotBridge bridge;
+    private volatile boolean stopWanted = false;
     private final double[] gamepadState = new double[RobotBridge.GAMEPAD_STATE_LENGTH];
     private volatile long startTime = SimClock.nanoTime();
 
@@ -29,6 +34,17 @@ public abstract class OpMode {
     public void resetRuntime() {
         startTime = SimClock.nanoTime();
     }
+
+    /** Ends this OpMode as the Stop button does. */
+    public final void requestOpModeStop() { stopWanted = true; }
+
+    /** Ends this OpMode at once. Code after it doesn't run. */
+    public final void terminateOpModeNow() { throw new ForceStopException(); }
+
+    static final class ForceStopException extends RuntimeException {}
+
+    /** True once the Stop button was pressed or the code asked to stop. */
+    final boolean isStopping() { return stopWanted || bridge.isStopRequested(); }
 
     public void updateTelemetry(Telemetry telemetry) {
         telemetry.update();
@@ -62,17 +78,17 @@ public abstract class OpMode {
     /** Runs init(), start(), loop() and stop() in the SDK's order. LinearOpMode has its own way. */
     void run() throws InterruptedException {
         init();
-        while (!bridge.isStarted() && !bridge.isStopRequested()) {
+        while (!bridge.isStarted() && !isStopping()) {
             time = getRuntime();
             init_loop();
             telemetry.update();
             pause(0);
         }
-        if (bridge.isStarted()) {
+        if (bridge.isStarted() && !isStopping()) {
             time = getRuntime();
             start();
             telemetry.update();
-            while (!bridge.isStopRequested()) {
+            while (!isStopping()) {
                 time = getRuntime();
                 loop();
                 telemetry.update();

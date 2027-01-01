@@ -74,7 +74,7 @@ final class History {
         Map<String, String> files = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         try (InputStream in = Files.newInputStream(version.file); ZipInputStream zip = new ZipInputStream(in, StandardCharsets.UTF_8)) {
             for (ZipEntry entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
-                if (!entry.getName().matches("[^\\\\/:*?\"<>|]+\\.java")) continue; // it may only name a file in the project's own folder
+                if (!entry.getName().matches("(?:[^\\\\/:*?\"<>|.]+/)*[^\\\\/:*?\"<>|]+\\.java")) continue; // it may only name a file in the project's own folder
                 byte[] text = zip.readNBytes(LONGEST_FILE + 1);
                 if (text.length > LONGEST_FILE || files.size() == MOST_FILES) throw new IOException("It is too large.");
                 files.put(entry.getName(), new String(text, StandardCharsets.UTF_8));

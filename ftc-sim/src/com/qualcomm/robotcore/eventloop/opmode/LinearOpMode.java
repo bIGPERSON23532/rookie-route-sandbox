@@ -41,7 +41,7 @@ public abstract class LinearOpMode extends OpMode {
     }
 
     public final boolean isStopRequested() {
-        return bridge.isStopRequested() || Thread.currentThread().isInterrupted();
+        return isStopping() || Thread.currentThread().isInterrupted();
     }
 
     @Override

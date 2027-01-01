@@ -1,5 +1,5 @@
 Rookie Route Sandbox is under the MIT license (see LICENSE). It includes work by others, listed here.
-FIRST Tech Challenge is a program of FIRST. This app is not made or endorsed by FIRST.
+FIRST®, FIRST® Robotics Competition, and FIRST® Tech Challenge, are registered trademarks of FIRST® (www.firstinspires.org) which is not overseeing, involved with, or responsible for this activity, product, or service.
 
 --------------------------------------------------------------------------------
 Java (OpenJDK 17, built by BellSoft as Liberica JDK)
@@ -10,6 +10,40 @@ The full text is in runtime/legal/java.base. Source code: https://github.com/bel
 JavaFX (OpenJFX 21)
 GNU General Public License version 2 with the Classpath Exception, the same text as for Java.
 Source code: https://github.com/openjdk/jfx21u
+
+--------------------------------------------------------------------------------
+FTC SDK 12.0 (https://github.com/FIRST-Tech-Challenge/FtcRobotController)
+The simulator's FTC library has the SDK's class and method names, so that programs work in both. The source code also holds
+the SDK's sample programs, for testing. Some of those are by others under the MIT license, as each file says.
+
+Copyright (c) 2014-2022 FIRST.  All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification,
+are permitted (subject to the limitations in the disclaimer below) provided that
+the following conditions are met:
+
+Redistributions of source code must retain the above copyright notice, this list
+of conditions and the following disclaimer.
+
+Redistributions in binary form must reproduce the above copyright notice, this
+list of conditions and the following disclaimer in the documentation and/or
+other materials provided with the distribution.
+
+Neither the name of FIRST nor the names of its contributors
+may be used to endorse or promote products derived from this software without
+specific prior written permission.
+
+NO EXPRESS OR IMPLIED LICENSES TO ANY PARTY'S PATENT RIGHTS ARE GRANTED BY THIS
+LICENSE. THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS
+IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 --------------------------------------------------------------------------------
 RichTextFX (https://github.com/FXMisc/RichTextFX)
@@ -313,6 +347,39 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+--------------------------------------------------------------------------------
+The AprilTag patterns on the field, tags 30 to 45 and 583 to 586 of the 36h11 family (https://github.com/AprilRobotics/apriltag), used under its license.
+
+BSD 2-Clause License
+
+Copyright (C) 2013-2016, The Regents of The University of Michigan.
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+The views and conclusions contained in the software and documentation are those
+of the authors and should not be interpreted as representing official policies,
+either expressed or implied, of the Regents of The University of Michigan.
 
 --------------------------------------------------------------------------------
 ode4j, the physics (https://github.com/tzaeschke/ode4j), used under its BSD license.
@@ -751,3 +818,51 @@ Apache License
 --------------------------------------------------------------------------------
 goBILDA StarterBot program (only in the source code, as a test: sim/src/test/resources/gobilda)
 MIT License, Copyright (c) 2026 Base 10 Assets, LLC. The full text is at the top of the file.
+
+--------------------------------------------------------------------------------
+Pedro Pathing 3.0.2 (https://github.com/Pedro-Pathing/PedroPathing)
+The copy in the app reads robot time instead of the computer's, and shows its path on the field.
+
+BSD 3-Clause License
+
+Copyright (c) 2026, Pedro Pathing
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+--------------------------------------------------------------------------------
+OpenCV 4.9.0 (https://opencv.org), built for Java by https://github.com/openpnp/opencv
+OpenCV is under the Apache License 2.0, printed above under Jamepad. The Java package is under the BSD License.
+This software is based in part on the work of the Independent JPEG Group.
+
+Its library contains these, each under its own license, which are at
+https://github.com/opencv/opencv/tree/4.9.0/3rdparty:
+libjpeg-turbo 2.1.3 (IJG, BSD and zlib licenses), libpng 1.6.37 (libpng license), libtiff 4.2.0 (libtiff license),
+libwebp (BSD), OpenJPEG 2.5.0 (BSD), OpenEXR 2.3.0 (BSD), zlib 1.3 (zlib license), Protocol Buffers (BSD), ADE (Apache 2.0),
+Intel ITT (BSD), Intel IPP 2021.11.0 (Intel Simplified Software License)
+
+--------------------------------------------------------------------------------
+EasyOpenCV (https://github.com/OpenFTC/EasyOpenCV) and FTC Dashboard (https://github.com/acmerobotics/ftc-dashboard)
+The app has its own versions of some of their classes, with the same names, so that programs work in both. Their code isn't included.

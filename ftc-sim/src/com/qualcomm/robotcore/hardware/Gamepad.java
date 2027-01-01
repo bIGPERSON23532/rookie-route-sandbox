@@ -1,9 +1,15 @@
 package com.qualcomm.robotcore.hardware;
 
+import com.qualcomm.robotcore.util.Range;
 import ftcsim.NotInSimulatorException;
+import ftcsim.RobotBridge;
+import ftcsim.SimClock;
+import java.util.ArrayList;
 
 public class Gamepad {
     public static final float DEFAULT_TRIGGER_THRESHOLD = 0.5f;
+    public static final int RUMBLE_DURATION_CONTINUOUS = -1;
+    public static final int LED_DURATION_CONTINUOUS = -1;
 
     public volatile float left_stick_x = 0f;
     public volatile float left_stick_y = 0f;
@@ -35,6 +41,13 @@ public class Gamepad {
     public volatile boolean options = false;
     public volatile boolean touchpad = false;
     public volatile boolean ps = false;
+    /** A browser can't say where a finger is on the touchpad, only that it was clicked. */
+    public volatile boolean touchpad_finger_1 = false;
+    public volatile boolean touchpad_finger_2 = false;
+    public volatile float touchpad_finger_1_x = 0f;
+    public volatile float touchpad_finger_1_y = 0f;
+    public volatile float touchpad_finger_2_x = 0f;
+    public volatile float touchpad_finger_2_y = 0f;
     public volatile boolean left_trigger_pressed = false;
     public volatile boolean right_trigger_pressed = false;
 
@@ -108,6 +121,12 @@ public class Gamepad {
         options = gamepad.options;
         touchpad = gamepad.touchpad;
         ps = gamepad.ps;
+        touchpad_finger_1 = gamepad.touchpad_finger_1;
+        touchpad_finger_2 = gamepad.touchpad_finger_2;
+        touchpad_finger_1_x = gamepad.touchpad_finger_1_x;
+        touchpad_finger_1_y = gamepad.touchpad_finger_1_y;
+        touchpad_finger_2_x = gamepad.touchpad_finger_2_x;
+        touchpad_finger_2_y = gamepad.touchpad_finger_2_y;
         afterUpdate();
     }
 
@@ -231,14 +250,87 @@ public class Gamepad {
     public boolean rightTriggerWasReleased() { return rightTriggerEdges.wasReleased(); }
 
     public void setLedColor(double r, double g, double b, int durationMs) { throw missing("setLedColor()"); }
-    public void rumble(int durationMs) { throw missing("rumble()"); }
-    public void rumble(double rumble1, double rumble2, int durationMs) { throw missing("rumble()"); }
-    public void stopRumble() { throw missing("stopRumble()"); }
-    public void rumbleBlips(int count) { throw missing("rumbleBlips()"); }
-    public boolean isRumbling() { throw missing("isRumbling()"); }
+
+    public void runRumbleEffect(RumbleEffect effect) { send(effect.steps); }
+
+    public void rumble(int durationMs) { rumble(1, 0, durationMs); }
+
+    public void rumble(double rumble1, double rumble2, int durationMs) {
+        RumbleEffect.Step step = RumbleEffect.step(rumble1, rumble2, durationMs == RUMBLE_DURATION_CONTINUOUS ? durationMs : Math.max(durationMs, 0));
+        ArrayList<RumbleEffect.Step> steps = new ArrayList<RumbleEffect.Step>();
+        steps.add(step);
+        send(steps);
+    }
+
+    public void stopRumble() { rumble(0, 0, RUMBLE_DURATION_CONTINUOUS); }
+
+    public void rumbleBlips(int count) {
+        RumbleEffect.Builder builder = new RumbleEffect.Builder();
+        for (int i = 0; i < count; i++) builder.addStep(1, 0, 250).addStep(0, 0, 100);
+        runRumbleEffect(builder.build());
+    }
+
+    public boolean isRumbling() { return rumbleEnd == Long.MAX_VALUE || rumbleEnd > 0 && SimClock.nanoTime() / 1000000 < rumbleEnd; }
+
+    /** Set by SimGamepad for the two that a driver holds. Copies shake nothing, as on a real robot. */
+    RobotBridge bridge = null;
+    int number = 0;
+    /** In milliseconds. 0 when nothing shakes, Long.MAX_VALUE when it goes on until told otherwise. */
+    private long rumbleEnd = 0;
+
+    private void send(ArrayList<RumbleEffect.Step> steps) {
+        int[] numbers = new int[steps.size() * 3];
+        long total = 0;
+        for (int i = 0; i < steps.size(); i++) {
+            RumbleEffect.Step step = steps.get(i);
+            numbers[i * 3] = step.large;
+            numbers[i * 3 + 1] = step.small;
+            numbers[i * 3 + 2] = step.duration;
+            total += step.duration;
+        }
+        if (bridge != null) bridge.rumble(number, numbers);
+        if (steps.size() == 1 && steps.get(0).duration == RUMBLE_DURATION_CONTINUOUS) {
+            rumbleEnd = steps.get(0).large == 0 && steps.get(0).small == 0 ? 0 : Long.MAX_VALUE;
+        } else {
+            rumbleEnd = SimClock.nanoTime() / 1000000 + total;
+        }
+    }
 
     private static NotInSimulatorException missing(String method) {
         return new NotInSimulatorException("Gamepad." + method);
+    }
+
+    /** A row of rumbles. */
+    public static class RumbleEffect {
+        public static class Step {
+            public int large;
+            public int small;
+            public int duration;
+        }
+
+        public int user;
+        public final ArrayList<Step> steps;
+
+        private RumbleEffect(ArrayList<Step> steps) { this.steps = steps; }
+
+        static Step step(double rumble1, double rumble2, int durationMs) {
+            Step step = new Step();
+            step.large = (int) Math.round(Range.clip(rumble1, 0, 1) * 255);
+            step.small = (int) Math.round(Range.clip(rumble2, 0, 1) * 255);
+            step.duration = durationMs;
+            return step;
+        }
+
+        public static class Builder {
+            private final ArrayList<Step> steps = new ArrayList<Step>();
+
+            public Builder addStep(double rumble1, double rumble2, int durationMs) {
+                steps.add(step(rumble1, rumble2, Math.max(durationMs, 0)));
+                return this;
+            }
+
+            public RumbleEffect build() { return new RumbleEffect(steps); }
+        }
     }
 
     /** Remembers a press or release until it is asked about. */

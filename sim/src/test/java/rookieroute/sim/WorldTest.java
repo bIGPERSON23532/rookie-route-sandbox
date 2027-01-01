@@ -8,6 +8,25 @@ import org.junit.jupiter.api.parallel.Resources;
 
 /** The physics on its own, without student code. */
 class WorldTest {
+    @org.junit.jupiter.api.Test void aRobotCanBePutSomewhereElse() {
+        for (RobotSetup.Kind kind : RobotSetup.Kind.values()) {
+            World world = new World(kind, Setting.of(kind, Field.BLOCKS), Variation.NONE);
+            for (int i = 0; i < 40; i++) world.step(0.005);
+            double arm = world.state().robot().arm();
+            world.placeRobot(0.6, 0.7, 1);
+            for (int i = 0; i < 100; i++) world.step(0.005);
+            RobotState now = world.state().robot();
+            org.junit.jupiter.api.Assertions.assertEquals(0.6, now.x(), 0.01, kind.label);
+            org.junit.jupiter.api.Assertions.assertEquals(0.7, now.y(), 0.01, kind.label);
+            org.junit.jupiter.api.Assertions.assertEquals(1, now.heading(), 0.02, kind.label);
+            org.junit.jupiter.api.Assertions.assertEquals(arm, now.arm(), 0.05, kind.label);
+            world.placeRobot(0, 0, 0.7);
+            org.junit.jupiter.api.Assertions.assertTrue(world.state().robot().x() > 0.2, "not in the wall");
+            world.placePiece(20 % world.state().blocks().size(), 2, -1);
+            org.junit.jupiter.api.Assertions.assertTrue(world.state().blocks().get(20 % world.state().blocks().size()).y() > 0);
+        }
+    }
+
     private static final String[] WHEELS = {World.FRONT_LEFT, World.BACK_LEFT, World.FRONT_RIGHT, World.BACK_RIGHT};
     private final World world = new World(RobotSetup.Kind.ARM);
 
@@ -58,6 +77,7 @@ class WorldTest {
     }
 
     @Test void armRunsBetweenItsStopsAndHolds() {
+        world.setBrake(World.ARM, true);
         world.setPower(World.ARM, 0.5);
         run(1);
         assertEquals(480, world.ticks(World.ARM), 25);
@@ -66,7 +86,7 @@ class WorldTest {
         int held = world.ticks(World.ARM);
         run(3);
         assertEquals(held, world.ticks(World.ARM), 3, "the brake holds it");
-        world.setBrake(World.ARM, false);
+        world.releaseBrakes();
         run(1.5);
         assertEquals(0, world.ticks(World.ARM), 5, "it falls when it can roll freely");
         world.setPower(World.ARM, 1);
@@ -78,6 +98,7 @@ class WorldTest {
     }
 
     private void grabFirstBlock() {
+        for (String wheel : WHEELS) world.setBrake(wheel, true); // stops where it is told to
         world.setServo(0.6);
         run(0.4);
         drive(0.5, 0.5, 0.5, 0.5);

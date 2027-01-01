@@ -1,5 +1,6 @@
 package rookieroute.app;
 
+import ftcsim.RobotBridge;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -29,6 +30,7 @@ import rookieroute.sim.RobotSetup.Device;
 import rookieroute.sim.RobotSetup.Place;
 import rookieroute.sim.RobotSetup.Sensor;
 import rookieroute.sim.RobotSetup.Type;
+import rookieroute.sim.SensorShape;
 import rookieroute.sim.World;
 
 /**
@@ -174,7 +176,7 @@ final class MotorList extends VBox {
         String name = setup.name(device);
         Sensor sensor = setup.sensor(device);
         String port = sensor == null ? ", port " : device.type() == Type.TOUCH ? ", digital port " : ", I2C port ";
-        MenuItem where = new MenuItem((device.hub() == 0 ? "Control Hub" : "Expansion Hub") + port + device.port());
+        MenuItem where = new MenuItem(device.type() == Type.CAMERA ? "USB, " + place(sensor) : (device.hub() == 0 ? "Control Hub" : "Expansion Hub") + port + device.port());
         where.setDisable(true);
         MenuItem rename = item("Rename", () -> edit(device, box)), back = item("Back to \"" + device.firstName() + "\"", () -> names.rename(device, device.firstName()));
         MenuItem find = item("Find in my code", () -> window.findInCode(name));
@@ -188,6 +190,13 @@ final class MotorList extends VBox {
         menu.getItems().add(item("Remove", () -> names.change(setup.remove(sensor))));
         for (MenuItem item : menu.getItems().subList(5, menu.getItems().size())) item.setDisable(busy.get());
         return menu;
+    }
+
+    /** Where a camera is from the robot's middle, for setCameraPose(). */
+    private String place(Sensor camera) {
+        SensorShape at = SensorShape.of(setup, Type.CAMERA, camera.place());
+        long ahead = Math.round(at.forward() / 0.0254), left = Math.round(at.left() / 0.0254), up = Math.round(at.up() / 0.0254);
+        return Math.abs(ahead) + (ahead > 0 ? " in forward, " : " in back, ") + (left == 0 ? "" : left + " in left, ") + up + " in up";
     }
 
     /** The action waits until the menu has closed, because it may take away the row the menu belongs to. */
@@ -230,8 +239,8 @@ final class MotorList extends VBox {
         for (Row row : rows) switch (row.device.type()) {
             case MOTOR -> {
                 if (row.device.id().equals(World.LAUNCHER)) { double speed = driver.velocity(row.device); row.show(Math.round(speed) + " ticks/s", Math.max(-1, Math.min(1, speed / World.LAUNCHER_FASTEST))); break; }
-                double power = driver.power(row.device); row.show(String.format("%.2f", power), power); }
-            case SPINNING_SERVO -> { double power = driver.servoPower(row.device); row.show(String.format("%.2f", power), power); }
+                double power = driver.power(row.device); row.show(String.format("%.2f", Math.abs(power) < 0.005 ? 0 : power), power); }
+            case SPINNING_SERVO -> { double power = driver.servoPower(row.device); row.show(String.format("%.2f", Math.abs(power) < 0.005 ? 0 : power), power); }
             case DISTANCE -> { double metres = driver.reading(setup.sensor(row.device))[0]; row.tell(metres > 2 ? "nothing near" : String.format("%.1f cm", metres * 100)); }
             case TOUCH -> row.tell(driver.reading(setup.sensor(row.device))[0] == 1 ? "pressed" : "not pressed");
             case COLOR -> {
@@ -239,7 +248,14 @@ final class MotorList extends VBox {
                 row.show(String.format("%.1f cm", seen[3] * 100), 0);
                 row.tell(String.format("red %.0f  green %.0f  blue %.0f", seen[0], seen[1], seen[2]));
             }
+            case CAMERA -> {
+                double[] seen = driver.reading(setup.sensor(row.device));
+                StringBuilder tags = new StringBuilder();
+                for (int i = 1; i < RobotBridge.CAMERA_SHAPES && seen[i] != 0; i += RobotBridge.CAMERA_TAG_LENGTH) tags.append(tags.isEmpty() ? "" : ", ").append((int) seen[i]);
+                row.tell(tags.isEmpty() ? "no tag in view" : "tag " + tags + " in view");
+            }
             case SERVO -> { Double at = driver.servo(row.device); row.show(at == null ? "not moved yet" : String.format("%.2f", at), at == null ? 0 : at); }
+            case PINPOINT -> { double[] at = driver.reading(setup.sensor(row.device)); row.tell(at == null || at.length < 3 ? "measures where the robot is" : String.format("x %.0f  y %.0f mm  %.0f°", at[0], at[1], Math.toDegrees(at[2]))); }
             case IMU -> row.show(Math.round(driver.heading()) + "°", 0);
         }
     }
